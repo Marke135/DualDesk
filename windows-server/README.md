@@ -7,12 +7,12 @@ capture, audio, or streaming implementation yet.
 The intended implementation has two separate responsibilities:
 
 - A host-side controller for VM lifecycle and configuration.
-- A guest-side agent, running inside the VM's interactive session, for capture,
-  audio, streaming, and input.
+- A Windows desktop UI and provisioning flow for the guest RDP endpoint.
 
-The guest agent must never capture or inject input into the host user's
-desktop. Windows API behavior and Hyper-V integration require Windows hardware
-tests; no server binary or installer is available.
+RDP handles the guest's display, audio, and interactive input in the initial
+architecture. The server must never capture the host user's desktop or route
+client input to it. Windows API behavior and Hyper-V integration require
+Windows hardware tests; no server binary or installer is available.
 
 Run the host-core unit tests with:
 

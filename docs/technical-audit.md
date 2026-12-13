@@ -13,10 +13,10 @@ and thermals have not been inspected on the target machine.
 | Concurrent applications | **Yes, host and guest can run at once.** | CPU, RAM, storage, power, and cooling are shared. The guest Windows installation needs an appropriate license. |
 | Hardware GPU acceleration in guest | **Unverified and not a baseline capability.** | Microsoft's Hyper-V guidance says DDA/GPU-P are unsupported on client OS/desktop-class hardware. GPU-P needs compatible server hardware, a supported GPU and driver stack; do not infer support from the RTX brand or model. |
 | DirectX and games | **Not guaranteed on this laptop/VM combination.** | A generic virtual display is not a gaming GPU. DDA assigns an entire device to one VM, rather than sharing it, and laptop display routing/firmware may prevent a usable configuration. No game should be advertised as compatible before testing. |
-| Virtual monitor | **Yes, as a guest VM display.** | Modes depend on the VM display adapter and guest driver. A host-side virtual monitor would require an Indirect Display Driver (IddCx) and signed driver deployment; that is not the selected first path. |
-| Screen capture | **Yes, from a process running in the guest.** | Windows Graphics Capture and Desktop Duplication expose desktop frames for capture. Capture must target the guest display, not the host desktop. Secure desktop, protected content, and some system UI can be unavailable. |
-| Touch input | **Partially, using Windows touch injection in the guest.** `InjectTouchInput` can inject touch contacts; it is not mouse-event emulation. | The input agent must run in the target guest session because injected input is delivered to the desktop of the process's session. This is touch input injection, not a physical HID digitizer; gesture and app compatibility require tests. |
-| Windows Touch Keyboard | **Unknown until tested in the guest.** | Windows touch keyboard behavior depends on the guest shell, text control, and touch state. If it does not appear reliably, use Windows OSK inside the guest as an explicitly named fallback. Never present Android IME input as the Windows keyboard. |
+| Virtual monitor | **Yes, through an RDP remote-session display.** | RDP display-control negotiation can resize the remote desktop; exact modes depend on guest policy and client support. A custom host-side virtual display driver is not the first path. |
+| Screen/audio streaming | **Yes, using the Windows RDP stack.** | RDP provides graphics and audio remoting without DualDesk implementing desktop capture/encoding first. Negotiated codecs, frame pacing, decode acceleration, and latency must be measured with FreeRDP on the target device. |
+| Touch input | **Protocol support exists through RDP's RDPEI extension; DualDesk integration remains unimplemented.** Microsoft specifies multi-contact touch frames and server-side injection into the remote user session. | The Android client must use FreeRDP's RDPEI contact API. Upstream Android gesture handlers that translate taps to mouse clicks do not satisfy this requirement. Touch events are not physical HID digitizer events; test multi-touch and app behavior. |
+| Windows Touch Keyboard | **Unknown until tested in the RDP guest session.** | It depends on touch capability signaling and the guest shell/control. If unavailable, use Windows OSK inside the guest as an explicitly named fallback. Never present Android IME input as the Windows keyboard. |
 | 1080p / 60 FPS | **A test target, not a promise.** | Depends on guest capture, encoder, Wi-Fi, decoder capability, frame pacing, power, and temperature. |
 | 1080p / 120 FPS | **Not promised.** | The S24 Ultra panel supports up to 120 Hz, but panel refresh is separate from guest monitor refresh and stream FPS. The complete pipeline must sustain the target before it is selectable or advertised. |
 
@@ -42,14 +42,23 @@ AV1 support at a requested resolution and frame rate.
   generally deployable consumer feature. Windows Server RDS supports multiple
   interactive sessions but requires Windows Server deployment and RDS CALs;
   it does not make the laptop GPU automatically shareable.
+- **RDP / FreeRDP:** Windows RDP already transports the remote graphics, audio,
+  display changes, and input. The RDP Input Event Extension (RDPEI) specifies
+  multi-contact touch input and remote-session injection. Windows Pro,
+  Enterprise, or Education is required to host built-in incoming RDP
+  connections. FreeRDP provides a native Android/JNI implementation, but its
+  upstream Android build requires SDK/NDK/CMake and native dependencies; its
+  existing gesture UI must not be assumed to provide the required RDPEI
+  touchscreen mode. Android hardware decoding is not assumed.
 - **DDA and GPU-P:** DDA passes a whole device to a VM, so it is not GPU sharing.
   Microsoft documents GPU-P for supported server hardware and GPU/driver
   combinations, not as a guaranteed feature for this gaming laptop.
 - **Windows Graphics Capture / Desktop Duplication:** appropriate capture APIs
   for frames from the guest display. They do not create an independent Windows
   session by themselves.
-- **Pointer Input API:** `InjectTouchInput` delivers touch contacts to the
-  process's session desktop. A guest-side input agent is therefore required.
+- **Pointer Input API:** `InjectTouchInput` remains an option only if DualDesk
+  later replaces the RDP input path with a custom guest agent. RDP/RDPEI is the
+  initial candidate and avoids creating a separate input-injection agent.
 - **Android MediaCodec:** use runtime codec capabilities/performance points;
   software fallback must be visible and must not be reported as hardware
   decoding.
@@ -58,11 +67,19 @@ AV1 support at a requested resolution and frame rate.
 
 ## Decision and alternatives
 
-The best fit for independent host/guest operation on the current design is a
-dedicated Windows VM with a guest-side streaming/input agent. The initial
-acceptance target is independent desktop applications with LAN streaming and
-mouse/keyboard input. Touch injection and guest Touch Keyboard behavior are
-separate validation gates.
+The best fit for the first independent-workspace implementation is a dedicated
+Windows VM with its own supported RDP host, controlled by a Windows host
+application and accessed through a native FreeRDP-based Android client. This
+reuses Windows' remote-session graphics/audio/input implementation rather than
+recreating capture, encoding, and transport. Mouse/keyboard behavior, RDP
+connectivity, and display resizing remain to be implemented and tested.
+
+Touchscreen Mode is feasible at the RDP protocol level through RDPEI, but
+requires explicit FreeRDP client integration; the stock Android gesture UI
+does not prove it works. WebRTC remains a future alternative if measurements
+show that RDP cannot meet the required latency or hardware codec behavior.
+Windows Graphics Capture, Desktop Duplication, and `InjectTouchInput` are
+relevant only if that custom streaming alternative is pursued.
 
 The target GPU is **not** accepted as a shared gaming GPU. If hardware-accelerated
 3D in the guest is mandatory, the alternatives are a vendor-supported
@@ -75,12 +92,14 @@ graphics must not be described as a gaming PC.
 1. Record Windows edition/build, BIOS virtualization/IOMMU settings, exact
    laptop SKU, GPU driver, and whether the display is wired through the iGPU or
    dGPU.
-2. Confirm VM creation, guest licensing, and independent host/guest use.
-3. Measure guest capture/encode/decode at each requested resolution and FPS.
-4. Verify actual codec acceleration on the Android device using `MediaCodec`.
-5. Test mouse injection and multi-contact touch injection in the guest.
-6. Verify whether the Windows Touch Keyboard appears and remains inside the
-   streamed guest workspace.
+2. Confirm VM creation, guest licensing, supported RDP host edition, and
+   independent host/guest use.
+3. Measure RDP resolution changes, graphics, audio, decoder path, FPS, and
+   latency with the FreeRDP Android client.
+4. Verify Android codec capabilities at runtime and determine whether the
+   FreeRDP build uses hardware decoding.
+5. Test FreeRDP mouse input and RDPEI multi-contact touch independently.
+6. Verify whether the Windows Touch Keyboard appears in the RDP session.
 7. Measure latency, dropped frames, network recovery, power, and temperatures
    during a sustained session on the target laptop and S24 Ultra.
 
@@ -96,6 +115,11 @@ graphics must not be described as a gaming PC.
 - [Microsoft: Desktop Duplication API](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/desktop-dup-api)
 - [Microsoft: `InjectTouchInput`](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-injecttouchinput)
 - [Microsoft: Touch Keyboard behavior](https://learn.microsoft.com/en-us/windows/apps/develop/input/respond-to-the-presence-of-the-touch-keyboard)
+- [Microsoft: Windows Remote Desktop requirements](https://support.microsoft.com/en-us/windows/experience/connectivity-networking/how-to-use-remote-desktop)
+- [Microsoft: RDP protocol specification](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpbcgr/5073f4ed-1e93-45e1-b039-6e30c385867c)
+- [Microsoft: RDPEI touch-frame injection](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpei/8171643f-b6c5-419d-9dfb-2686f4c296ef)
+- [FreeRDP Android build requirements](https://github.com/FreeRDP/FreeRDP/blob/master/docs/README.android)
+- [FreeRDP Android session view](https://github.com/FreeRDP/FreeRDP/blob/master/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java)
 - [ASUS: 2021 TUF Gaming F15 specifications](https://www.asus.com/ca-en/laptops/for-gaming/tuf-gaming/2021-asus-tuf-gaming-f15/techspec/)
 - [Samsung: Galaxy S24 Ultra specifications](https://www.samsung.com/ae/smartphones/galaxy-s24-ultra/specs/)
 - [Android: MediaCodec performance capabilities](https://developer.android.com/media/optimize/performance/codec)

@@ -1,77 +1,44 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://dualdesk.dev/schemas/control-message.v1.schema.json",
-  "title": "DualDesk control message",
+  "title": "DualDesk host control message",
   "type": "object",
   "required": ["version", "type", "requestId", "payload"],
   "properties": {
-    "version": {
-      "const": 1
-    },
-    "type": {
-      "type": "string"
-    },
-    "requestId": {
-      "type": "string",
-      "format": "uuid"
-    },
-    "payload": {
-      "type": "object"
-    }
+    "version": { "const": 1 },
+    "type": { "type": "string" },
+    "requestId": { "type": "string", "format": "uuid" },
+    "payload": { "type": "object" }
   },
   "oneOf": [
     {
       "properties": {
-        "type": { "const": "session.start" },
-        "payload": { "$ref": "#/$defs/sessionStart" }
+        "type": { "const": "server.status" },
+        "payload": { "$ref": "#/$defs/serverStatus" }
       }
     },
     {
       "properties": {
-        "type": { "const": "session.stop" },
-        "payload": { "$ref": "#/$defs/sessionStop" }
+        "type": { "const": "workspace.start" },
+        "payload": { "$ref": "#/$defs/empty" }
       }
     },
     {
       "properties": {
-        "type": { "const": "display.configure" },
-        "payload": { "$ref": "#/$defs/displayConfigure" }
+        "type": { "const": "workspace.stop" },
+        "payload": { "$ref": "#/$defs/empty" }
       }
     },
     {
       "properties": {
-        "type": { "const": "stream.configure" },
-        "payload": { "$ref": "#/$defs/streamConfigure" }
+        "type": { "const": "workspace.state" },
+        "payload": { "$ref": "#/$defs/workspaceState" }
       }
     },
     {
       "properties": {
-        "type": { "const": "input.mode" },
-        "payload": { "$ref": "#/$defs/inputMode" }
-      }
-    },
-    {
-      "properties": {
-        "type": { "const": "input.mouse" },
-        "payload": { "$ref": "#/$defs/inputMouse" }
-      }
-    },
-    {
-      "properties": {
-        "type": { "const": "input.key" },
-        "payload": { "$ref": "#/$defs/inputKey" }
-      }
-    },
-    {
-      "properties": {
-        "type": { "const": "input.touch" },
-        "payload": { "$ref": "#/$defs/inputTouch" }
-      }
-    },
-    {
-      "properties": {
-        "type": { "const": "input.cancel" },
-        "payload": { "$ref": "#/$defs/inputCancel" }
+        "type": { "const": "device.revoke" },
+        "payload": { "$ref": "#/$defs/deviceRevoke" }
       }
     },
     {
@@ -83,102 +50,47 @@
   ],
   "additionalProperties": false,
   "$defs": {
-    "sessionStart": {
+    "empty": {
       "type": "object",
+      "additionalProperties": false
+    },
+    "serverStatus": {
+      "type": "object",
+      "required": ["state", "version"],
       "properties": {
-        "profile": {
+        "state": { "type": "string", "enum": ["stopped", "running", "degraded"] },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 }
+      },
+      "additionalProperties": false
+    },
+    "workspaceState": {
+      "type": "object",
+      "required": ["state"],
+      "properties": {
+        "state": {
           "type": "string",
-          "enum": ["maximum-quality", "balanced", "minimum-latency"]
-        }
-      },
-      "additionalProperties": false
-    },
-    "sessionStop": {
-      "type": "object",
-      "additionalProperties": false
-    },
-    "displayConfigure": {
-      "type": "object",
-      "required": ["width", "height"],
-      "properties": {
-        "width": { "type": "integer", "minimum": 640, "maximum": 7680 },
-        "height": { "type": "integer", "minimum": 480, "maximum": 4320 }
-      },
-      "additionalProperties": false
-    },
-    "streamConfigure": {
-      "type": "object",
-      "properties": {
-        "codec": { "type": "string", "enum": ["h264", "h265", "av1"] },
-        "fps": { "type": "integer", "minimum": 1, "maximum": 240 },
-        "bitrateKbps": { "type": "integer", "minimum": 250, "maximum": 200000 }
-      },
-      "additionalProperties": false
-    },
-    "inputMode": {
-      "type": "object",
-      "required": ["mode"],
-      "properties": {
-        "mode": { "type": "string", "enum": ["mouse", "touch"] }
-      },
-      "additionalProperties": false
-    },
-    "inputMouse": {
-      "oneOf": [
-        {
-          "type": "object",
-          "required": ["event", "dx", "dy"],
-          "properties": {
-            "event": { "const": "move" },
-            "dx": { "type": "number", "minimum": -32768, "maximum": 32768 },
-            "dy": { "type": "number", "minimum": -32768, "maximum": 32768 }
-          },
-          "additionalProperties": false
+          "enum": ["stopped", "starting", "running", "stopping", "error"]
         },
-        {
-          "type": "object",
-          "required": ["event", "button", "action"],
-          "properties": {
-            "event": { "const": "button" },
-            "button": { "type": "string", "enum": ["left", "right", "middle"] },
-            "action": { "type": "string", "enum": ["down", "up"] }
-          },
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "required": ["event", "horizontal", "vertical"],
-          "properties": {
-            "event": { "const": "wheel" },
-            "horizontal": { "type": "integer", "minimum": -12000, "maximum": 12000 },
-            "vertical": { "type": "integer", "minimum": -12000, "maximum": 12000 }
-          },
-          "additionalProperties": false
-        }
-      ]
-    },
-    "inputKey": {
-      "type": "object",
-      "required": ["key", "action"],
-      "properties": {
-        "key": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "action": { "type": "string", "enum": ["down", "up"] }
+        "rdpEndpoint": { "$ref": "#/$defs/rdpEndpoint" }
       },
       "additionalProperties": false
     },
-    "inputTouch": {
+    "rdpEndpoint": {
       "type": "object",
-      "required": ["contactId", "phase", "x", "y"],
+      "required": ["host", "port", "certificateSha256"],
       "properties": {
-        "contactId": { "type": "integer", "minimum": 0, "maximum": 9 },
-        "phase": { "type": "string", "enum": ["down", "move", "up", "cancel"] },
-        "x": { "type": "number", "minimum": 0, "maximum": 1 },
-        "y": { "type": "number", "minimum": 0, "maximum": 1 }
+        "host": { "type": "string", "minLength": 1, "maxLength": 253 },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "certificateSha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" }
       },
       "additionalProperties": false
     },
-    "inputCancel": {
+    "deviceRevoke": {
       "type": "object",
+      "required": ["deviceId"],
+      "properties": {
+        "deviceId": { "type": "string", "format": "uuid" }
+      },
       "additionalProperties": false
     },
     "error": {

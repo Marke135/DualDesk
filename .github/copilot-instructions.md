@@ -3,10 +3,11 @@
 ## Project status and architecture
 
 DualDesk is intended to provide a second, independent Windows workspace on an
-Android device. The host desktop must remain untouched. The chosen initial
-direction is a separately licensed Windows VM plus a guest-side streaming and
-input agent; it is not host desktop mirroring and it does not assume GPU
-sharing. See `docs/technical-audit.md` and `docs/architecture.md`.
+Android device. The host desktop must remain untouched. The chosen initial direction is a
+separately licensed Windows VM with its own RDP host and a native Android
+FreeRDP client; RDP carries graphics/audio/input, rather than a custom capture
+agent. It is not host desktop mirroring and does not assume GPU sharing. See
+`docs/technical-audit.md` and `docs/architecture.md`.
 
 The repository currently contains architecture documentation, initial
 control-message schema tests, and an unverified Hyper-V lifecycle core. There
@@ -16,7 +17,7 @@ without a working build.
 
 ## Directory responsibilities
 
-- `windows-server/`: host controller/UI and guest-side Windows agent.
+- `windows-server/`: host VM controller/UI and Windows guest provisioning.
 - `android-client/`: native Kotlin Android application.
 - `shared/`: versioned protocol schemas and cross-platform contracts.
 - `docs/`: audit, architecture, protocol, test evidence, and limitations.
@@ -29,11 +30,12 @@ without a working build.
 - Host core: C#/.NET 10; the initial Hyper-V lifecycle manager has unit tests
   with a fake command runner. Host UI: C#/.NET WPF and MVVM, subject to Windows
   build and VM validation.
-- Guest capture/input agent: C++20 Win32/WinRT in the guest interactive session.
-- Android: Kotlin and Jetpack Compose; use Android `MediaCodec` capabilities at
-  runtime and support physical input devices through native Android APIs.
-- Streaming: WebRTC proposal; H.264 is the first codec candidate, not an
-  unconditional hardware-acceleration claim.
+- Guest session: Windows RDP host with TLS/NLA, in a separately licensed VM.
+- Android: Kotlin and Jetpack Compose over the FreeRDP native/JNI client;
+  Android hardware decoding is unverified and must be measured at runtime.
+- Touchscreen Mode: FreeRDP RDPEI touch-contact API. The upstream Android
+  gesture view may map taps to mouse input; do not assume it meets our
+  touchscreen requirement.
 - Shared control messages: versioned JSON envelope documented in
   `docs/protocol.md`.
 
@@ -44,9 +46,9 @@ compatibility/build evidence and update the documentation with the change.
 
 - Never capture the host user's desktop to represent the second workspace.
 - Never inject remote input into the host desktop.
-- The guest-side agent captures and injects only within the guest session.
-- Mouse Mode is mouse input. Touchscreen Mode is Windows touch-contact
-  injection and must never be implemented as disguised mouse clicks.
+- RDP input must target only the guest remote session.
+- Mouse Mode uses RDP mouse input. Touchscreen Mode uses RDPEI touch-contact
+  frames and must never be implemented as disguised mouse clicks.
 - Android IME text is not the Windows Touch Keyboard. Test the Windows guest
   Touch Keyboard; if unavailable, expose Windows OSK as a named fallback.
 - Cancel pressed keys, buttons, and active touch contacts on disconnect, mode
@@ -69,10 +71,10 @@ There are no runnable application projects yet. The initial protocol schema
 tests run with `cd shared/protocol && npm ci && npm test`; host-core unit tests
 run with `dotnet test windows-server/tests/DualDesk.Host.Core.Tests/DualDesk.Host.Core.Tests.csproj`.
 Do not claim a build or test passed until an actual command has run
-successfully. Windows-specific
-capture, input injection, Hyper-V, and driver work must be built/tested on
-Windows. Android decoding, peripherals, DeX, thermal behavior, and device
-performance need emulator tests plus clearly labeled physical-device tests.
+successfully. Hyper-V and RDP guest integration must be tested on Windows.
+FreeRDP native builds, Android decoding, peripherals, DeX, thermal behavior,
+and device performance need emulator tests plus clearly labeled
+physical-device tests.
 Never report emulator results as S24 Ultra results.
 
 Before adding CI, ensure its commands correspond to real project files and its

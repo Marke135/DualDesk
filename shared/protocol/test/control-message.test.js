@@ -18,77 +18,54 @@ const envelope = (type, payload) => ({
   payload,
 });
 
-test("accepts independent mode switch and touch contact messages", () => {
-  assert.equal(validate(envelope("input.mode", { mode: "touch" })), true);
+test("accepts workspace lifecycle requests", () => {
+  assert.equal(validate(envelope("workspace.start", {})), true);
+  assert.equal(validate(envelope("workspace.stop", {})), true);
+});
+
+test("accepts a running workspace with a pinned RDP endpoint", () => {
   assert.equal(
-    validate(envelope("input.touch", {
-      contactId: 2,
-      phase: "down",
-      x: 0.25,
-      y: 0.75,
+    validate(envelope("workspace.state", {
+      state: "running",
+      rdpEndpoint: {
+        host: "192.168.1.20",
+        port: 3389,
+        certificateSha256: "a".repeat(64),
+      },
     })),
     true,
   );
 });
 
-test("accepts mouse, key, and session messages as distinct event types", () => {
-  assert.equal(validate(envelope("input.mode", { mode: "mouse" })), true);
+test("accepts server status and device revocation messages", () => {
   assert.equal(
-    validate(envelope("input.mouse", { event: "move", dx: -0.5, dy: 0.25 })),
+    validate(envelope("server.status", { state: "running", version: "0.1.0" })),
     true,
   );
   assert.equal(
-    validate(envelope("input.mouse", {
-      event: "button",
-      button: "left",
-      action: "down",
-    })),
+    validate(envelope("device.revoke", { deviceId: "123e4567-e89b-42d3-a456-426614174000" })),
     true,
   );
-  assert.equal(
-    validate(envelope("input.mouse", {
-      event: "wheel",
-      horizontal: 0,
-      vertical: -120,
-    })),
-    true,
-  );
-  assert.equal(validate(envelope("input.key", { key: "KeyA", action: "down" })), true);
-  assert.equal(validate(envelope("session.start", { profile: "balanced" })), true);
-  assert.equal(validate(envelope("session.stop", {})), true);
 });
 
-test("accepts supported stream configuration shape without claiming hardware support", () => {
+test("rejects malformed or out-of-range control payloads", () => {
+  assert.equal(validate(envelope("workspace.state", { state: "ready" })), false);
   assert.equal(
-    validate(envelope("stream.configure", {
-      codec: "h264",
-      fps: 60,
-      bitrateKbps: 12000,
-    })),
-    true,
-  );
-  assert.equal(validate(envelope("display.configure", { width: 1920, height: 1080 })), true);
-});
-
-test("rejects malformed, out-of-range, and unknown input", () => {
-  assert.equal(validate(envelope("input.mode", { mode: "cursor" })), false);
-  assert.equal(
-    validate(envelope("input.touch", {
-      contactId: 10,
-      phase: "down",
-      x: 0.5,
-      y: 0.5,
+    validate(envelope("workspace.state", {
+      state: "running",
+      rdpEndpoint: {
+        host: "192.168.1.20",
+        port: 70000,
+        certificateSha256: "not-a-fingerprint",
+      },
     })),
     false,
   );
-  assert.equal(validate(envelope("input.mouse", { event: "click" })), false);
+  assert.equal(validate(envelope("device.revoke", { deviceId: "not-a-uuid" })), false);
   assert.equal(validate(envelope("unknown.command", {})), false);
 });
 
-test("rejects incompatible protocol versions and unexpected fields", () => {
-  assert.equal(validate({ ...envelope("session.stop", {}), version: 2 }), false);
-  assert.equal(
-    validate({ ...envelope("session.stop", {}), ignored: "unexpected" }),
-    false,
-  );
+test("rejects incompatible versions and unexpected fields", () => {
+  assert.equal(validate({ ...envelope("workspace.stop", {}), version: 2 }), false);
+  assert.equal(validate({ ...envelope("workspace.start", {}), ignored: true }), false);
 });
