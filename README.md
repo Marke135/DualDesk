@@ -5,12 +5,14 @@ workspace hosted in a VM and accessed from a native Android client.
 
 ## Status
 
-**Architecture, repository foundation, an initial validated control schema,
-and an unverified Hyper-V lifecycle core.** There is no runnable server
-application, Android application, installer, APK, or end-to-end remote session
-in this repository yet. Do not use this repository as a working remote-desktop
-product or infer support for GPU acceleration, games, or touch keyboard
-behavior.
+**Architecture, repository foundation, a validated control schema, an
+unverified Hyper-V lifecycle core, and an initial Android RDP client.** The
+Android client can build a debug APK and open a FreeRDP session to a manually
+entered RDP endpoint. There is no runnable Windows server UI, DualDesk pairing
+or provisioning flow, installer, or verified end-to-end DualDesk session.
+Mouse gestures currently use upstream FreeRDP behavior; a distinct true-touch
+mode is not implemented. Do not infer support for GPU acceleration, games,
+hardware video decoding, or touch keyboard behavior.
 
 The initial architecture uses a separately licensed Windows guest in a VM and
 the Windows Remote Desktop Protocol (RDP) for its interactive session. This
@@ -22,7 +24,8 @@ with that guest.
 
 - `windows-server/` — host VM controller (core lifecycle operations are
   implemented); planned Windows desktop UI and provisioning.
-- `android-client/` — planned native Kotlin client using the FreeRDP engine.
+- `android-client/` — native Android launcher and pinned FreeRDP engine
+  dependency; pairing and DualDesk-specific controls remain unimplemented.
 - `shared/` — planned protocol definitions and cross-platform contracts.
 - `docs/` — technical audit, architecture, protocol, and limitations.
 - `scripts/` — reproducible development and test scripts, when implemented.
@@ -36,9 +39,9 @@ with that guest.
 2. The Windows guest hosts an RDP session. Windows RDP handles display,
    graphics, audio, and input transport; it does not use a custom guest capture
    agent in the first implementation path.
-3. The native Android client uses FreeRDP. Mouse Mode and RDPEI touchscreen
-   input are separate client input paths; true touch requires explicit
-   multi-contact integration and tests.
+3. The Android client opens an RDP session through FreeRDP. The upstream
+   gesture-to-mouse behavior is not a separate DualDesk Mouse Mode and does
+   not implement RDPEI touchscreen input.
 4. The first release is LAN-only. Internet access, GPU sharing, and game
    compatibility are out of scope until they have an independently verified
    design and tests.
@@ -50,30 +53,45 @@ The currently implemented host control-message schema can be tested with
 `cd shared/protocol && npm ci && npm test`. This checks message shape only; it
 does not establish a working network connection or application integration.
 The RDP data path uses the RDP protocol, not these JSON control messages.
-The planned RDP data path uses the RDP protocol, not these JSON control
-messages.
 The Hyper-V lifecycle core unit tests can be run with
 `dotnet test windows-server/tests/DualDesk.Host.Core.Tests/DualDesk.Host.Core.Tests.csproj`;
 they use a fake PowerShell runner and do not test Hyper-V on Windows.
+Android endpoint validation and the debug APK build are covered by the
+`Android client` GitHub Actions workflow. Its debug APK is an artifact, not a
+tested release build.
 
 ## Prerequisites and validation
 
-No application build commands are available yet. Before implementation can be
-built or tested, the project needs:
+The Android client build requires the Android SDK 37, build-tools 37.0.0, NDK
+29.0.13113456, CMake 4.1.2, and Java 17. From the repository root, build and
+test it with:
+
+```sh
+android-client/third_party/FreeRDP/client/Android/Studio/gradlew \
+  --project-dir "$PWD/android-client" \
+  :app:testDebugUnitTest :app:assembleDebug
+```
+
+The APK is written to
+`android-client/app/build/outputs/apk/debug/app-debug.apk`. The current app
+targets ARM64 for the Galaxy S24 Ultra. A successful build does not validate
+connection, touch, decoding, performance, or device behavior.
+
+The remaining system prerequisites are:
 
 - A Windows development/test machine with a supported Windows edition and
   virtualization enabled in firmware.
 - A separately licensed Windows guest, if Windows is used inside the VM.
 - A Windows Pro/Enterprise/Education guest to host incoming built-in RDP
   connections.
-- Android SDK, Gradle, NDK, CMake, and a device or emulator for FreeRDP Android
-  validation.
+- An RDP-enabled Windows guest and an Android device or emulator for
+  end-to-end FreeRDP validation.
 - The target ASUS laptop and Galaxy S24 Ultra for hardware, thermal, input,
   codec, latency, and stability tests.
 
-Linux CI can later validate shared protocol and Android components, but it
-cannot establish Windows driver behavior, Hyper-V GPU support, or results on a
-physical S24 Ultra.
+Linux CI can validate protocol shape, Android endpoint parsing, and the Android
+debug build, but it cannot establish Windows driver behavior, Hyper-V GPU
+support, or results on a physical S24 Ultra.
 
 ## Security
 

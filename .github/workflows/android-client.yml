@@ -1,0 +1,48 @@
+name: Android client
+
+on:
+  push:
+    paths:
+      - "android-client/**"
+      - ".github/workflows/android-client.yml"
+  pull_request:
+    paths:
+      - "android-client/**"
+      - ".github/workflows/android-client.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4.0.4
+      - name: Install Android toolchains
+        run: |
+          sdkmanager \
+            "platforms;android-37" \
+            "build-tools;37.0.0" \
+            "ndk;29.0.13113456" \
+            "cmake;4.1.2"
+      - name: Run endpoint tests and build debug APK
+        working-directory: android-client
+        run: |
+          ./third_party/FreeRDP/client/Android/Studio/gradlew \
+            --project-dir "$GITHUB_WORKSPACE/android-client" \
+            :app:testDebugUnitTest \
+            :app:assembleDebug \
+            --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DualDesk-Android-debug
+          path: android-client/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

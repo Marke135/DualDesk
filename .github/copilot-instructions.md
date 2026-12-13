@@ -10,15 +10,16 @@ agent. It is not host desktop mirroring and does not assume GPU sharing. See
 `docs/technical-audit.md` and `docs/architecture.md`.
 
 The repository currently contains architecture documentation, initial
-control-message schema tests, and an unverified Hyper-V lifecycle core. There
-is no end-to-end app. Do not invent completed capabilities, add nonfunctional
-UI controls, claim successful hardware tests, or generate release artifacts
-without a working build.
+control-message schema tests, an unverified Hyper-V lifecycle core, and an
+Android RDP launcher built on a pinned FreeRDP dependency. There is no
+end-to-end DualDesk app. Do not invent completed capabilities, add
+nonfunctional UI controls, claim successful hardware tests, or generate
+release artifacts without a working build.
 
 ## Directory responsibilities
 
 - `windows-server/`: host VM controller/UI and Windows guest provisioning.
-- `android-client/`: native Kotlin Android application.
+- `android-client/`: native Android application and pinned FreeRDP submodule.
 - `shared/`: versioned protocol schemas and cross-platform contracts.
 - `docs/`: audit, architecture, protocol, test evidence, and limitations.
 - `scripts/`: reproducible development/test helpers.
@@ -31,8 +32,9 @@ without a working build.
   with a fake command runner. Host UI: C#/.NET WPF and MVVM, subject to Windows
   build and VM validation.
 - Guest session: Windows RDP host with TLS/NLA, in a separately licensed VM.
-- Android: Kotlin and Jetpack Compose over the FreeRDP native/JNI client;
-  Android hardware decoding is unverified and must be measured at runtime.
+- Android: native Android UI over FreeRDP's native/JNI client. The initial
+  connection launcher is Java; hardware decoding is unverified and must be
+  measured at runtime.
 - Touchscreen Mode: FreeRDP RDPEI touch-contact API. The upstream Android
   gesture view may map taps to mouse input; do not assume it meets our
   touchscreen requirement.
@@ -67,9 +69,12 @@ compatibility/build evidence and update the documentation with the change.
 
 ## Build and test guidance
 
-There are no runnable application projects yet. The initial protocol schema
-tests run with `cd shared/protocol && npm ci && npm test`; host-core unit tests
-run with `dotnet test windows-server/tests/DualDesk.Host.Core.Tests/DualDesk.Host.Core.Tests.csproj`.
+The Android endpoint tests and debug APK build use
+`android-client/third_party/FreeRDP/client/Android/Studio/gradlew` with
+`--project-dir android-client`; the required SDK/NDK/CMake versions are pinned
+in the Android workflow. The initial protocol schema tests run with
+`cd shared/protocol && npm ci && npm test`; host-core unit tests run with
+`dotnet test windows-server/tests/DualDesk.Host.Core.Tests/DualDesk.Host.Core.Tests.csproj`.
 Do not claim a build or test passed until an actual command has run
 successfully. Hyper-V and RDP guest integration must be tested on Windows.
 FreeRDP native builds, Android decoding, peripherals, DeX, thermal behavior,

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DualDesk</string>
+    <string name="intro">Connect to a separate Windows workspace over Remote Desktop.</string>
+    <string name="host_label">Computer address</string>
+    <string name="host_hint">192.168.1.10 or pc.local</string>
+    <string name="port_label">RDP port</string>
+    <string name="default_port">3389</string>
+    <string name="connect">Connect</string>
+    <string name="credentials_note">Windows sign-in is requested by the RDP session and is not included in the connection address.</string>
+    <string name="connecting">Opening a secure RDP session…</string>
+    <string name="local_network_permission_denied">Local network access is required to connect. Allow it in Android app permissions and try again.</string>
+</resources>

@@ -8,9 +8,9 @@ injection are prohibited in the initial design.
 
 ```text
 Android client
-  ├─ Kotlin UI / connection profiles
+  ├─ native Android connection UI
   ├─ FreeRDP native client over JNI
-  ├─ Mouse Mode and RDPEI Touchscreen Mode
+  ├─ future Mouse Mode and RDPEI Touchscreen Mode
   └─ RDP graphics/audio rendering
        │ LAN control plane                 │ RDP/TLS/NLA data plane
        ▼                                   ▼
@@ -28,7 +28,7 @@ These are architectural proposals, not implemented or device-validated facts.
 |---|---|---|
 | Host controller and desktop UI | C#/.NET, WPF, MVVM | The .NET host-core library now wraps Hyper-V status/start/graceful-stop commands. The Windows UI is still proposed. Core unit tests use a fake runner; actual Hyper-V use requires Windows testing. |
 | Windows guest session | Windows Pro/Enterprise/Education RDP host | Built-in RDP provides the initial remote-session graphics, audio, display, and input path. Guest edition, NLA, TLS certificate validation, and LAN reachability are prerequisites. |
-| Android client | Kotlin/Jetpack Compose + FreeRDP native library | Native Android UI and a maintained RDP implementation. FreeRDP's Android build requires Android SDK/NDK/CMake; upstream gesture behavior is not assumed to implement our direct-touch requirement. |
+| Android client | Native Android UI + FreeRDP native library | The initial Java launcher opens an RDP endpoint through FreeRDP 3.34.2. It is not yet a full DualDesk client; upstream gesture behavior does not implement the direct-touch requirement. |
 | Touchscreen Mode | FreeRDP RDPEI client API | RDP's Input Event Extension carries touch-contact frames to the remote user session. DualDesk must implement and test contact IDs, coordinates, multi-touch, cancellation, and mode switching; mouse-event substitution is forbidden. |
 | RDP graphics/audio | Windows RDP stack | Avoids implementing Windows desktop capture and an independent media transport initially. Actual codec negotiation, hardware decoding, refresh rate, and latency are determined by the Windows guest and FreeRDP Android build. |
 | Host control protocol | Versioned JSON control messages | Separate from RDP media/input. It is intended for VM lifecycle/status and pairing, not for duplicating RDP input or media. |
@@ -46,8 +46,9 @@ verified modes may be exposed by the UI.
 2. The guest OS exposes RDP only on the local network, with Network Level
    Authentication enabled. The RDP certificate is validated/pinned by the
    client; Windows account credentials are entered separately from pairing.
-3. The Android app uses FreeRDP to connect to the guest's RDP endpoint. The
-   initial architecture does not proxy or capture the host user's desktop.
+3. The initial Android launcher accepts a host name/address and port, then
+   opens a FreeRDP session to the guest's RDP endpoint. It does not yet pair
+   with the Windows host controller or capture the host user's desktop.
 4. RDP negotiates the remote display, transports graphics/audio, and carries
    mouse, keyboard, and (when implemented) RDPEI touch contacts.
 5. The Android client renders the session in fullscreen or a resizable DeX
