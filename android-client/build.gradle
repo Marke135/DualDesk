@@ -27,7 +27,7 @@ ext {
         '-DWITH_PNG=ON',
         '-DWITH_CJSON=ON',
         '-DWITH_OPENSSL=ON'
-    ]
+    ] as String[]
     cmakeVersion = '4.1.2'
 }
 
