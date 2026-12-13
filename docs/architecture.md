@@ -29,7 +29,7 @@ These are architectural proposals, not implemented or device-validated facts.
 
 | Component | Proposal | Reason / gate |
 |---|---|---|
-| Host controller and desktop UI | C#/.NET, WPF, MVVM | Windows-native administration UI and VM lifecycle integration. Requires Windows build and VM testing. |
+| Host controller and desktop UI | C#/.NET, WPF, MVVM | The .NET host-core library now wraps Hyper-V status/start/graceful-stop commands. The Windows UI is still proposed. Core unit tests use a fake runner; actual Hyper-V use requires Windows testing. |
 | Guest capture/input agent | C++20 with Win32/WinRT APIs | Direct access to Windows capture, input injection, and audio APIs in the guest session. Requires Windows SDK and session-isolation tests. |
 | Android client | Kotlin, Jetpack Compose, Android MediaCodec | Native UI, system peripheral support, and hardware decoder access. Must be profiled on S24 Ultra. |
 | Streaming | WebRTC, H.264 first | Low-latency media, congestion control, encrypted transport, and input data channel. Codec and hardware-encoder selection are runtime capabilities. |

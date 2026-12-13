@@ -1,0 +1,24 @@
+name: Windows host core tests
+
+on:
+  push:
+    paths:
+      - "windows-server/**"
+      - ".github/workflows/windows-host-core.yml"
+  pull_request:
+    paths:
+      - "windows-server/**"
+      - ".github/workflows/windows-host-core.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test windows-server/tests/DualDesk.Host.Core.Tests/DualDesk.Host.Core.Tests.csproj --configuration Release

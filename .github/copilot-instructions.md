@@ -8,10 +8,11 @@ direction is a separately licensed Windows VM plus a guest-side streaming and
 input agent; it is not host desktop mirroring and it does not assume GPU
 sharing. See `docs/technical-audit.md` and `docs/architecture.md`.
 
-The repository currently contains architecture documentation and initial
-control-message schema tests only. Do not invent completed capabilities, add
-nonfunctional UI controls, claim successful hardware tests, or generate
-release artifacts without a working build.
+The repository currently contains architecture documentation, initial
+control-message schema tests, and an unverified Hyper-V lifecycle core. There
+is no end-to-end app. Do not invent completed capabilities, add nonfunctional
+UI controls, claim successful hardware tests, or generate release artifacts
+without a working build.
 
 ## Directory responsibilities
 
@@ -25,7 +26,9 @@ release artifacts without a working build.
 
 ## Technology direction
 
-- Host controller/UI: C#/.NET WPF and MVVM, subject to Windows build validation.
+- Host core: C#/.NET 10; the initial Hyper-V lifecycle manager has unit tests
+  with a fake command runner. Host UI: C#/.NET WPF and MVVM, subject to Windows
+  build and VM validation.
 - Guest capture/input agent: C++20 Win32/WinRT in the guest interactive session.
 - Android: Kotlin and Jetpack Compose; use Android `MediaCodec` capabilities at
   runtime and support physical input devices through native Android APIs.
@@ -63,8 +66,10 @@ compatibility/build evidence and update the documentation with the change.
 ## Build and test guidance
 
 There are no runnable application projects yet. The initial protocol schema
-tests run with `cd shared/protocol && npm ci && npm test`. Do not claim a build
-or test passed until an actual command has run successfully. Windows-specific
+tests run with `cd shared/protocol && npm ci && npm test`; host-core unit tests
+run with `dotnet test windows-server/tests/DualDesk.Host.Core.Tests/DualDesk.Host.Core.Tests.csproj`.
+Do not claim a build or test passed until an actual command has run
+successfully. Windows-specific
 capture, input injection, Hyper-V, and driver work must be built/tested on
 Windows. Android decoding, peripherals, DeX, thermal behavior, and device
 performance need emulator tests plus clearly labeled physical-device tests.

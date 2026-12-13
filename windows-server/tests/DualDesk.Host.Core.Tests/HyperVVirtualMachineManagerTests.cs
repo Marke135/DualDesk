@@ -1,0 +1,104 @@
+using DualDesk.Host.Core;
+using Xunit;
+
+namespace DualDesk.Host.Core.Tests;
+
+public sealed class HyperVVirtualMachineManagerTests
+{
+    private const string RunningVmJson =
+        """{"Name":"DualDesk-Workspace","State":"Running","CpuUsagePercent":12,"MemoryAssignedBytes":4294967296,"Status":"Operating normally"}""";
+
+    [Fact]
+    public async Task GetStatusMapsHyperVStatus()
+    {
+        var runner = new FakeCommandRunner(RunningVmJson);
+        var manager = new HyperVVirtualMachineManager("DualDesk-Workspace", runner);
+
+        var status = await manager.GetStatusAsync();
+
+        Assert.Equal("DualDesk-Workspace", status.Name);
+        Assert.Equal(VirtualMachineState.Running, status.State);
+        Assert.Equal(12, status.CpuUsagePercent);
+        Assert.Equal(4294967296, status.MemoryAssignedBytes);
+    }
+
+    [Fact]
+    public async Task StartRunsTheNamedVmAndReturnsItsStatus()
+    {
+        var runner = new FakeCommandRunner(RunningVmJson);
+        var manager = new HyperVVirtualMachineManager("DualDesk-Workspace", runner);
+
+        await manager.StartAsync();
+
+        Assert.Contains("Start-VM -Name 'DualDesk-Workspace'", runner.Script);
+        Assert.Contains("Get-VM -Name 'DualDesk-Workspace'", runner.Script);
+    }
+
+    [Fact]
+    public async Task StopRequestsGracefulShutdownRatherThanPowerOff()
+    {
+        var runner = new FakeCommandRunner(RunningVmJson);
+        var manager = new HyperVVirtualMachineManager("DualDesk-Workspace", runner);
+
+        await manager.StopAsync();
+
+        Assert.Contains("Stop-VM -Name 'DualDesk-Workspace' -Confirm:$false", runner.Script);
+        Assert.DoesNotContain("-TurnOff", runner.Script);
+        Assert.DoesNotContain("-Force", runner.Script);
+    }
+
+    [Theory]
+    [InlineData("bad'; Start-VM")]
+    [InlineData("*")]
+    [InlineData("")]
+    public void RejectsInvalidVmNames(string vmName)
+    {
+        Assert.ThrowsAny<ArgumentException>(
+            () => new HyperVVirtualMachineManager(vmName, new FakeCommandRunner(RunningVmJson)));
+    }
+
+    [Fact]
+    public async Task UnknownHyperVStateIsNotReportedAsRunning()
+    {
+        var runner = new FakeCommandRunner(
+            """{"Name":"DualDesk-Workspace","State":"UnexpectedState","CpuUsagePercent":0,"MemoryAssignedBytes":0,"Status":"Unknown"}""");
+        var manager = new HyperVVirtualMachineManager("DualDesk-Workspace", runner);
+
+        var status = await manager.GetStatusAsync();
+
+        Assert.Equal(VirtualMachineState.Unknown, status.State);
+    }
+
+    [Fact]
+    public async Task PowerShellRunnerRejectsNonWindowsHosts()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var runner = new HyperVPowerShellRunner();
+        await Assert.ThrowsAsync<PlatformNotSupportedException>(
+            () => runner.ExecuteAsync("Get-VM", CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void PowerShellRunnerRequiresPositiveTimeout(double seconds)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new HyperVPowerShellRunner(TimeSpan.FromSeconds(seconds)));
+    }
+
+    private sealed class FakeCommandRunner(string result) : IHyperVCommandRunner
+    {
+        public string Script { get; private set; } = string.Empty;
+
+        public Task<string> ExecuteAsync(string script, CancellationToken cancellationToken)
+        {
+            Script = script;
+            return Task.FromResult(result);
+        }
+    }
+}

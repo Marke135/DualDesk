@@ -5,11 +5,12 @@ workspace streamed from a Windows laptop to a native Android client.
 
 ## Status
 
-**Architecture, repository foundation, and an initial validated control
-schema.** There is no runnable server, Android application, installer, APK,
-virtual-display driver, or streaming implementation in this repository yet.
-Do not use this repository as a working remote-desktop product or infer support
-for GPU acceleration, games, or touch keyboard behavior.
+**Architecture, repository foundation, an initial validated control schema,
+and an unverified Hyper-V lifecycle core.** There is no runnable server
+application, Android application, installer, APK, virtual-display driver, or
+streaming implementation in this repository yet. Do not use this repository as
+a working remote-desktop product or infer support for GPU acceleration, games,
+or touch keyboard behavior.
 
 The initial architecture uses a separately licensed Windows guest in a VM.
 This keeps the guest's windows and input separate from the laptop's host
@@ -44,6 +45,9 @@ and [protocol notes](docs/protocol.md) for the reasoning and known limits.
 The currently implemented shared control-message schema can be tested with
 `cd shared/protocol && npm ci && npm test`. This checks message shape only; it
 does not establish a working network connection or application integration.
+The Hyper-V lifecycle core unit tests can be run with
+`dotnet test windows-server/tests/DualDesk.Host.Core.Tests/DualDesk.Host.Core.Tests.csproj`;
+they use a fake PowerShell runner and do not test Hyper-V on Windows.
 
 ## Prerequisites and validation
 
