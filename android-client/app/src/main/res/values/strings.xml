@@ -4,9 +4,16 @@
     <string name="intro">Connect to a Windows RDP endpoint. DualDesk workspace provisioning is not available yet.</string>
     <string name="host_label">RDP host address</string>
     <string name="host_hint">192.168.1.10 or pc.local</string>
+    <string name="saved_computers_label">Saved computers</string>
     <string name="port_label">RDP port</string>
     <string name="default_port">3389</string>
     <string name="connect">Connect</string>
+    <string name="save_computer">Save computer</string>
+    <string name="forget_computer">Forget selected</string>
     <string name="credentials_note">Windows sign-in is requested by the RDP session and is not included in the connection address.</string>
     <string name="connecting">Opening a secure RDP session…</string>
+    <string name="computer_saved">Computer saved on this device.</string>
+    <string name="computer_forgotten">Saved computer removed.</string>
+    <string name="no_saved_computer_selected">Select a saved computer to remove.</string>
+    <string name="invalid_saved_computer">An invalid saved computer entry was skipped.</string>
 </resources>

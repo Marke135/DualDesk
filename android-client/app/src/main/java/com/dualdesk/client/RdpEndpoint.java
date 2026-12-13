@@ -1,6 +1,7 @@
 package com.dualdesk.client;
 
 import java.util.regex.Pattern;
+import java.util.Objects;
 
 final class RdpEndpoint
 {
@@ -52,6 +53,47 @@ final class RdpEndpoint
 	int getPort()
 	{
 		return port;
+	}
+
+	String toStorageKey()
+	{
+		return host + "|" + port;
+	}
+
+	static RdpEndpoint fromStorageKey(String storageKey)
+	{
+		if (storageKey == null)
+			throw new IllegalArgumentException("Saved computer entry is invalid.");
+
+		String[] parts = storageKey.split("\\|", -1);
+		if (parts.length != 2)
+			throw new IllegalArgumentException("Saved computer entry is invalid.");
+
+		return parse(parts[0], parts[1]);
+	}
+
+	@Override
+	public String toString()
+	{
+		return host + ":" + port;
+	}
+
+	@Override
+	public boolean equals(Object other)
+	{
+		if (this == other)
+			return true;
+		if (!(other instanceof RdpEndpoint))
+			return false;
+
+		RdpEndpoint endpoint = (RdpEndpoint) other;
+		return port == endpoint.port && host.equals(endpoint.host);
+	}
+
+	@Override
+	public int hashCode()
+	{
+		return Objects.hash(host, port);
 	}
 
 	private static boolean isValidHost(String host)

@@ -6,8 +6,9 @@ entered by the RDP session and are not placed in the connection URI or this
 launcher. The current build is ARM64, targeting Android 10+.
 
 This is a connection client, not yet a complete DualDesk client: QR pairing,
-server discovery, saved devices, control-plane integration, a DualDesk session
-toolbar, and reconnect handling are not implemented. The session view and its
+server discovery, control-plane integration, a DualDesk session toolbar, and
+reconnect handling are not implemented. RDP addresses can be saved locally;
+only the host and port are stored, never credentials. The session view and its
 touch-to-mouse gestures come from upstream FreeRDP. There is no separate
 DualDesk Mouse Mode, RDPEI multi-touch implementation, or Windows Touch
 Keyboard validation; do not describe the existing gestures as true Windows

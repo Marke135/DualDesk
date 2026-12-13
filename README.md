@@ -7,12 +7,13 @@ workspace hosted in a VM and accessed from a native Android client.
 
 **Architecture, repository foundation, a validated control schema, an
 unverified Hyper-V lifecycle/provisioning core, and an initial Android RDP
-client.** The Android client can build a debug APK and open a FreeRDP session
-to a manually entered RDP endpoint. The host core can generate commands to
-create a Gen-2 Windows VM from a user-supplied ISO, but this operation is
-covered only by fake-runner tests and has not been verified on Windows. There
-is no runnable Windows server UI, DualDesk pairing, installer, or verified
-end-to-end DualDesk session.
+client.** The Android client can build a debug APK, open a FreeRDP session to
+a manually entered RDP endpoint, and save endpoint addresses locally without
+credentials. The host core can generate commands to create a Gen-2 Windows VM
+from a user-supplied ISO, but this operation is covered only by fake-runner
+tests and has not been verified on Windows. There is no runnable Windows
+server UI, DualDesk pairing, installer, or verified end-to-end DualDesk
+session.
 Mouse gestures currently use upstream FreeRDP behavior; a distinct true-touch
 mode is not implemented. Do not infer support for GPU acceleration, games,
 hardware video decoding, or touch keyboard behavior.

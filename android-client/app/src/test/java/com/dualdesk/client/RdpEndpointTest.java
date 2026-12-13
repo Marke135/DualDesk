@@ -44,4 +44,25 @@ public class RdpEndpointTest
 		assertThrows(IllegalArgumentException.class,
 		             () -> RdpEndpoint.parse("pc.local", "rdp"));
 	}
+
+	@Test
+	public void savedEndpointCanBeRestoredWithoutCredentials()
+	{
+		RdpEndpoint original = RdpEndpoint.parse("office-pc.local", "3390");
+
+		RdpEndpoint restored = RdpEndpoint.fromStorageKey(original.toStorageKey());
+
+		assertEquals(original.getHost(), restored.getHost());
+		assertEquals(original.getPort(), restored.getPort());
+		assertEquals("office-pc.local:3390", restored.toString());
+	}
+
+	@Test
+	public void rejectsMalformedSavedEndpoint()
+	{
+		assertThrows(IllegalArgumentException.class,
+		             () -> RdpEndpoint.fromStorageKey("pc.local|3389|extra"));
+		assertThrows(IllegalArgumentException.class,
+		             () -> RdpEndpoint.fromStorageKey("pc.local|not-a-port"));
+	}
 }
