@@ -55,6 +55,27 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
+            android:labelFor="@id/port_input"
+            android:text="@string/port_label"
+            android:textColor="@color/foreground"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/port_input"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/input_background"
+            android:inputType="number"
+            android:paddingHorizontal="16dp"
+            android:singleLine="true"
+            android:text="@string/default_port"
+            android:textColor="@color/foreground" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
             android:text="@string/saved_computers_label"
             android:textColor="@color/foreground"
             android:textStyle="bold" />
@@ -84,27 +105,6 @@
             android:layout_marginTop="4dp"
             android:backgroundTint="@color/surface"
             android:text="@string/forget_computer"
-            android:textColor="@color/foreground" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:labelFor="@id/port_input"
-            android:text="@string/port_label"
-            android:textColor="@color/foreground"
-            android:textStyle="bold" />
-
-        <EditText
-            android:id="@+id/port_input"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/input_background"
-            android:inputType="number"
-            android:paddingHorizontal="16dp"
-            android:singleLine="true"
-            android:text="@string/default_port"
             android:textColor="@color/foreground" />
 
         <Button
