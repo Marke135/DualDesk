@@ -29,8 +29,13 @@ has not been validated on an emulator or a physical Galaxy S24 Ultra. Hardware
 decoding, codec negotiation, RDP latency, audio, thermal behavior, peripherals,
 and 120 FPS remain unverified.
 
-FreeRDP is included as a submodule pinned to upstream release `3.34.2`; its
+FreeRDP is included as a submodule pinned to upstream release `3.33.1`; its
 MPL-2.0 license is at
 `third_party/FreeRDP/LICENSE`. Its Android build also compiles native media
 dependencies; review their upstream license notices before distributing
 artifacts.
+
+Release `3.34.x` references Android API 37-only symbols, while the available
+build toolchain currently exposes SDK 36. The Android client therefore pins
+the latest tested API-36-compatible upstream release instead of claiming a
+build against an unavailable SDK.
