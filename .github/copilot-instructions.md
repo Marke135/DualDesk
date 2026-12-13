@@ -10,9 +10,11 @@ agent. It is not host desktop mirroring and does not assume GPU sharing. See
 `docs/technical-audit.md` and `docs/architecture.md`.
 
 The repository currently contains architecture documentation, initial
-control-message schema tests, an unverified Hyper-V lifecycle core, and an
-Android RDP launcher built on a pinned FreeRDP dependency. There is no
-end-to-end DualDesk app. Do not invent completed capabilities, add
+control-message schema tests, an unverified Hyper-V lifecycle/provisioning
+core, and an Android RDP launcher built on a pinned FreeRDP dependency. VM
+provisioning is only command generation verified by fake-runner tests; it has
+not been exercised against Hyper-V. There is no end-to-end DualDesk app. Do
+not invent completed capabilities, add
 nonfunctional UI controls, claim successful hardware tests, or generate
 release artifacts without a working build.
 
