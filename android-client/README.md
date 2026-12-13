@@ -13,7 +13,7 @@ DualDesk Mouse Mode, RDPEI multi-touch implementation, or Windows Touch
 Keyboard validation; do not describe the existing gestures as true Windows
 touch input.
 
-The Android SDK, Gradle, NDK, and CMake versions are pinned in
+Android SDK 36, build-tools 36.0.0, NDK, and CMake versions are pinned in
 `build.gradle` and `.github/workflows/android-client.yml`. Build and run the
 focused endpoint tests from the repository root:
 

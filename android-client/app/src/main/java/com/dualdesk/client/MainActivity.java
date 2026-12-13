@@ -1,29 +1,21 @@
 package com.dualdesk.client;
 
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.freerdp.freerdpcore.presentation.SessionActivity;
 
 public final class MainActivity extends AppCompatActivity
 {
-	private static final int REQUEST_LOCAL_NETWORK = 1001;
-	private static final String LOCAL_NETWORK_PERMISSION =
-	    "android.permission.ACCESS_LOCAL_NETWORK";
-
 	private EditText hostInput;
 	private EditText portInput;
 	private TextView statusView;
-	private RdpEndpoint pendingEndpoint;
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState)
@@ -52,14 +44,6 @@ public final class MainActivity extends AppCompatActivity
 			return;
 		}
 
-		if (Build.VERSION.SDK_INT >= 37 &&
-		    checkSelfPermission(LOCAL_NETWORK_PERMISSION) != PackageManager.PERMISSION_GRANTED)
-		{
-			pendingEndpoint = endpoint;
-			requestPermissions(new String[] { LOCAL_NETWORK_PERMISSION }, REQUEST_LOCAL_NETWORK);
-			return;
-		}
-
 		openSession(endpoint);
 	}
 
@@ -77,24 +61,5 @@ public final class MainActivity extends AppCompatActivity
 
 		statusView.setText(R.string.connecting);
 		startActivity(intent);
-	}
-
-	@Override
-	public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
-	                                       @NonNull int[] grantResults)
-	{
-		super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-		if (requestCode != REQUEST_LOCAL_NETWORK)
-			return;
-
-		RdpEndpoint endpoint = pendingEndpoint;
-		pendingEndpoint = null;
-		if (endpoint == null)
-			return;
-
-		if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED)
-			openSession(endpoint);
-		else
-			statusView.setText(R.string.local_network_permission_denied);
 	}
 }

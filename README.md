@@ -62,7 +62,7 @@ tested release build.
 
 ## Prerequisites and validation
 
-The Android client build requires the Android SDK 37, build-tools 37.0.0, NDK
+The Android client build requires Android SDK 36, build-tools 36.0.0, NDK
 29.0.13113456, CMake 4.1.2, and Java 17. From the repository root, build and
 test it with:
 

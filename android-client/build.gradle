@@ -9,10 +9,10 @@ buildscript {
 }
 
 ext {
-    compileApi = 37
-    targetApi = 37
+    compileApi = 36
+    targetApi = 36
     minApi = 29
-    toolsVersion = '37.0.0'
+    toolsVersion = '36.0.0'
     universal = true
     splitArchs = ['arm64-v8a']
     splitEnabled = false
