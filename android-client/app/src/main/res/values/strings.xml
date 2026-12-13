@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DualDesk</string>
-    <string name="intro">Connect to a separate Windows workspace over Remote Desktop.</string>
-    <string name="host_label">Computer address</string>
+    <string name="intro">Connect to a Windows RDP endpoint. DualDesk workspace provisioning is not available yet.</string>
+    <string name="host_label">RDP host address</string>
     <string name="host_hint">192.168.1.10 or pc.local</string>
     <string name="port_label">RDP port</string>
     <string name="default_port">3389</string>
