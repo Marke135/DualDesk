@@ -1,0 +1,40 @@
+# .NET
+**/bin/
+**/obj/
+*.user
+*.suo
+
+# Android / Gradle
+**/.gradle/
+**/build/
+**/node_modules/
+local.properties
+*.jks
+*.keystore
+
+# IDE
+.idea/
+.vscode/
+.vs/
+
+# Build and release output
+/releases/*
+!/releases/.gitkeep
+*.msi
+*.exe
+*.apk
+*.aab
+*.msix
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+**/secrets/
+**/*pairing-key*
+**/*private-key*
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini

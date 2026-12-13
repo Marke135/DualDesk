@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dualdesk.dev/schemas/control-message.v1.schema.json",
+  "title": "DualDesk control message",
+  "type": "object",
+  "required": ["version", "type", "requestId", "payload"],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "type": {
+      "type": "string"
+    },
+    "requestId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "type": { "const": "session.start" },
+        "payload": { "$ref": "#/$defs/sessionStart" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "session.stop" },
+        "payload": { "$ref": "#/$defs/sessionStop" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "display.configure" },
+        "payload": { "$ref": "#/$defs/displayConfigure" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "stream.configure" },
+        "payload": { "$ref": "#/$defs/streamConfigure" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "input.mode" },
+        "payload": { "$ref": "#/$defs/inputMode" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "input.mouse" },
+        "payload": { "$ref": "#/$defs/inputMouse" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "input.key" },
+        "payload": { "$ref": "#/$defs/inputKey" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "input.touch" },
+        "payload": { "$ref": "#/$defs/inputTouch" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "input.cancel" },
+        "payload": { "$ref": "#/$defs/inputCancel" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "error" },
+        "payload": { "$ref": "#/$defs/error" }
+      }
+    }
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "sessionStart": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "enum": ["maximum-quality", "balanced", "minimum-latency"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "sessionStop": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "displayConfigure": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 640, "maximum": 7680 },
+        "height": { "type": "integer", "minimum": 480, "maximum": 4320 }
+      },
+      "additionalProperties": false
+    },
+    "streamConfigure": {
+      "type": "object",
+      "properties": {
+        "codec": { "type": "string", "enum": ["h264", "h265", "av1"] },
+        "fps": { "type": "integer", "minimum": 1, "maximum": 240 },
+        "bitrateKbps": { "type": "integer", "minimum": 250, "maximum": 200000 }
+      },
+      "additionalProperties": false
+    },
+    "inputMode": {
+      "type": "object",
+      "required": ["mode"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["mouse", "touch"] }
+      },
+      "additionalProperties": false
+    },
+    "inputMouse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["event", "dx", "dy"],
+          "properties": {
+            "event": { "const": "move" },
+            "dx": { "type": "number", "minimum": -32768, "maximum": 32768 },
+            "dy": { "type": "number", "minimum": -32768, "maximum": 32768 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["event", "button", "action"],
+          "properties": {
+            "event": { "const": "button" },
+            "button": { "type": "string", "enum": ["left", "right", "middle"] },
+            "action": { "type": "string", "enum": ["down", "up"] }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["event", "horizontal", "vertical"],
+          "properties": {
+            "event": { "const": "wheel" },
+            "horizontal": { "type": "integer", "minimum": -12000, "maximum": 12000 },
+            "vertical": { "type": "integer", "minimum": -12000, "maximum": 12000 }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "inputKey": {
+      "type": "object",
+      "required": ["key", "action"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "action": { "type": "string", "enum": ["down", "up"] }
+      },
+      "additionalProperties": false
+    },
+    "inputTouch": {
+      "type": "object",
+      "required": ["contactId", "phase", "x", "y"],
+      "properties": {
+        "contactId": { "type": "integer", "minimum": 0, "maximum": 9 },
+        "phase": { "type": "string", "enum": ["down", "move", "up", "cancel"] },
+        "x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "y": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "inputCancel": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "additionalProperties": false
+    }
+  }
+}
