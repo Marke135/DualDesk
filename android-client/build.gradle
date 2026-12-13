@@ -37,3 +37,9 @@ allprojects {
         mavenCentral()
     }
 }
+
+project(':freeRDPCore').plugins.withId('com.android.library') {
+    project(':freeRDPCore').android {
+        namespace 'com.freerdp.freerdpcore'
+    }
+}
