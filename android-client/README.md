@@ -21,6 +21,8 @@ An optional Game connection profile requests the `lan` network preset and RDP
 graphics channel while disabling wallpaper, themes, font smoothing, window
 dragging, and menu animations. These are best-effort client requests, not a
 hardware-decoding, codec, frame-rate, or latency guarantee.
+Guest audio redirection is requested by default and can be disabled in the
+connection form; playback still depends on guest policy and RDP negotiation.
 
 The server stores its TLS private key and paired tokens in a DPAPI-protected
 file for the current Windows user, so restarting the app does not require

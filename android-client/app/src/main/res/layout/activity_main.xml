@@ -265,6 +265,16 @@
             android:textColor="@color/muted"
             android:textSize="12sp" />
 
+        <CheckBox
+            android:id="@+id/audio_enabled_checkbox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:buttonTint="@color/accent"
+            android:checked="true"
+            android:text="@string/rdp_audio_enabled"
+            android:textColor="@color/foreground" />
+
         <Button
             android:id="@+id/connect_button"
             android:layout_width="match_parent"
