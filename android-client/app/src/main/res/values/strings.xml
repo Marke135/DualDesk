@@ -39,6 +39,7 @@
     <string name="stream_profile_label">RDP connection profile</string>
     <string name="stream_profile_note">Game requests LAN networking and the RDP graphics channel, and disables visual effects. Codec, hardware decoding, FPS, and latency are negotiated and not guaranteed.</string>
     <string name="rdp_audio_enabled">Play guest audio on this Android device (best effort)</string>
+    <string name="rdp_auto_reconnect">Ask FreeRDP to reconnect after a recoverable disconnect</string>
     <string name="credentials_note">Windows sign-in is requested by the RDP session and is not included in the connection address.</string>
     <string name="connecting">Opening a secure RDP session…</string>
     <string name="computer_saved">Computer saved on this device.</string>

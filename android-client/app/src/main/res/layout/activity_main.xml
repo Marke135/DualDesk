@@ -275,6 +275,15 @@
             android:text="@string/rdp_audio_enabled"
             android:textColor="@color/foreground" />
 
+        <CheckBox
+            android:id="@+id/auto_reconnect_checkbox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:buttonTint="@color/accent"
+            android:checked="true"
+            android:text="@string/rdp_auto_reconnect"
+            android:textColor="@color/foreground" />
+
         <Button
             android:id="@+id/connect_button"
             android:layout_width="match_parent"

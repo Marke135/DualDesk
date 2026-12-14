@@ -23,6 +23,8 @@ dragging, and menu animations. These are best-effort client requests, not a
 hardware-decoding, codec, frame-rate, or latency guarantee.
 Guest audio redirection is requested by default and can be disabled in the
 connection form; playback still depends on guest policy and RDP negotiation.
+The client also requests FreeRDP automatic reconnect by default; this depends
+on the server's reconnect support and cannot recover every network failure.
 
 The server stores its TLS private key and paired tokens in a DPAPI-protected
 file for the current Windows user, so restarting the app does not require

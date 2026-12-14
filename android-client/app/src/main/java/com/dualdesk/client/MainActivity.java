@@ -42,12 +42,14 @@ public final class MainActivity extends AppCompatActivity
 	private static final String DISPLAY_HEIGHT_KEY = "rdp_display_height";
 	private static final String STREAM_PROFILE_KEY = "rdp_stream_profile";
 	private static final String AUDIO_ENABLED_KEY = "rdp_audio_enabled";
+	private static final String AUTO_RECONNECT_KEY = "rdp_auto_reconnect";
 
 	private EditText hostInput;
 	private EditText portInput;
 	private EditText displayWidthInput;
 	private EditText displayHeightInput;
 	private CheckBox audioEnabledCheckbox;
+	private CheckBox autoReconnectCheckbox;
 	private TextView statusView;
 	private Spinner savedEndpointsSpinner;
 	private Spinner displayProfileSpinner;
@@ -84,6 +86,7 @@ public final class MainActivity extends AppCompatActivity
 		displayWidthInput = findViewById(R.id.display_width_input);
 		displayHeightInput = findViewById(R.id.display_height_input);
 		audioEnabledCheckbox = findViewById(R.id.audio_enabled_checkbox);
+		autoReconnectCheckbox = findViewById(R.id.auto_reconnect_checkbox);
 		statusView = findViewById(R.id.status_text);
 		pairedServerView = findViewById(R.id.paired_server_text);
 		pairingStore = new PairingStore(this);
@@ -108,6 +111,7 @@ public final class MainActivity extends AppCompatActivity
 		displayProfileSpinner.setAdapter(displayProfileAdapter);
 		SharedPreferences preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE);
 		audioEnabledCheckbox.setChecked(preferences.getBoolean(AUDIO_ENABLED_KEY, true));
+		autoReconnectCheckbox.setChecked(preferences.getBoolean(AUTO_RECONNECT_KEY, true));
 		displayWidthInput.setText(preferences.getString(DISPLAY_WIDTH_KEY, "1920"));
 		displayHeightInput.setText(preferences.getString(DISPLAY_HEIGHT_KEY, "1080"));
 		String displayProfile = preferences.getString(DISPLAY_PROFILE_KEY, RdpDisplayProfile.AUTOMATIC);
@@ -342,6 +346,8 @@ public final class MainActivity extends AppCompatActivity
 			return;
 		}
 		List<String> audioOptions = RdpAudioProfile.getOptions(audioEnabledCheckbox.isChecked());
+		List<String> reconnectOptions =
+		    RdpReconnectProfile.getOptions(autoReconnectCheckbox.isChecked());
 
 		getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
 		    .edit()
@@ -350,6 +356,7 @@ public final class MainActivity extends AppCompatActivity
 		    .putString(DISPLAY_HEIGHT_KEY, displayHeightInput.getText().toString().trim())
 		    .putString(STREAM_PROFILE_KEY, streamProfile)
 		    .putBoolean(AUDIO_ENABLED_KEY, audioEnabledCheckbox.isChecked())
+		    .putBoolean(AUTO_RECONNECT_KEY, autoReconnectCheckbox.isChecked())
 		    .apply();
 
 		Uri.Builder sessionUri = new Uri.Builder()
@@ -359,24 +366,25 @@ public final class MainActivity extends AppCompatActivity
 		                             .appendQueryParameter("sec", "nla");
 		if (displaySize != null)
 			sessionUri.appendQueryParameter("size", displaySize);
-		for (String option : streamOptions)
-		{
-			int separator = option.indexOf('=');
-			sessionUri.appendQueryParameter(option.substring(0, separator),
-			                                option.substring(separator + 1));
-		}
-		for (String option : audioOptions)
-		{
-			int separator = option.indexOf('=');
-			sessionUri.appendQueryParameter(option.substring(0, separator),
-			                                option.substring(separator + 1));
-		}
+		appendFreeRdpOptions(sessionUri, streamOptions);
+		appendFreeRdpOptions(sessionUri, audioOptions);
+		appendFreeRdpOptions(sessionUri, reconnectOptions);
 		Intent intent = new Intent(this, SessionActivity.class);
 		intent.setAction(Intent.ACTION_VIEW);
 		intent.setData(sessionUri.build());
 
 		statusView.setText(R.string.connecting);
 		startActivity(intent);
+	}
+
+	private void appendFreeRdpOptions(Uri.Builder builder, List<String> options)
+	{
+		for (String option : options)
+		{
+			int separator = option.indexOf('=');
+			builder.appendQueryParameter(option.substring(0, separator),
+			                             option.substring(separator + 1));
+		}
 	}
 
 	private void scanPairingQr()
