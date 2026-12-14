@@ -1,13 +1,13 @@
 package com.dualdesk.client;
 
-import java.util.Set;
+import java.util.Arrays;
 
 final class RdpDisplayProfile
 {
 	static final String AUTOMATIC = "automatic";
 	static final String CUSTOM = "custom";
-	private static final Set<String> PRESETS =
-	    Set.of("1280x720", "1600x900", "1920x1080", "2560x1440", "3120x1440");
+	private static final String[] PRESETS =
+	    { "1280x720", "1600x900", "1920x1080", "2560x1440", "3120x1440" };
 
 	private RdpDisplayProfile()
 	{
@@ -19,7 +19,7 @@ final class RdpDisplayProfile
 			return null;
 		if (CUSTOM.equals(profile))
 			return validateSize(customWidth, customHeight);
-		if (PRESETS.contains(profile))
+		if (Arrays.asList(PRESETS).contains(profile))
 			return profile;
 		throw new IllegalArgumentException("Select a supported display resolution.");
 	}
