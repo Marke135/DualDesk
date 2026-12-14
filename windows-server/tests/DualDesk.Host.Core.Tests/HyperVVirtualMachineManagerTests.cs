@@ -47,6 +47,20 @@ public sealed class HyperVVirtualMachineManagerTests
         Assert.DoesNotContain("-Force", runner.Script);
     }
 
+    [Fact]
+    public async Task RestartUsesTheNamedVmWithoutAForcefulPowerOff()
+    {
+        var runner = new FakeCommandRunner(RunningVmJson);
+        var manager = new HyperVVirtualMachineManager("DualDesk-Workspace", runner);
+
+        await manager.RestartAsync();
+
+        Assert.Contains("Restart-VM -Name 'DualDesk-Workspace'", runner.Script);
+        Assert.Contains("-Confirm:$false", runner.Script);
+        Assert.DoesNotContain("-TurnOff", runner.Script);
+        Assert.DoesNotContain("-Force", runner.Script);
+    }
+
     [Theory]
     [InlineData("bad'; Start-VM")]
     [InlineData("*")]

@@ -47,6 +47,11 @@ public sealed class HyperVVirtualMachineManager
             $"Stop-VM -Name '{_vmName}' -Confirm:$false -ErrorAction Stop | Out-Null",
             cancellationToken);
 
+    public Task<VirtualMachineStatus> RestartAsync(CancellationToken cancellationToken = default) =>
+        ExecuteAndReadStatusAsync(
+            $"Restart-VM -Name '{_vmName}' -Confirm:$false -ErrorAction Stop | Out-Null",
+            cancellationToken);
+
     public Task<VirtualMachineStatus> CreateAsync(
         VirtualMachineProvisioningOptions options,
         CancellationToken cancellationToken = default)

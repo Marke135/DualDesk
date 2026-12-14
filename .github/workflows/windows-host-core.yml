@@ -22,3 +22,4 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test windows-server/tests/DualDesk.Host.Core.Tests/DualDesk.Host.Core.Tests.csproj --configuration Release
+      - run: dotnet build windows-server/src/DualDesk.Server/DualDesk.Server.csproj --configuration Release

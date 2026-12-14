@@ -26,8 +26,8 @@ with that guest.
 
 ## Repository map
 
-- `windows-server/` — host VM lifecycle and initial provisioning core;
-  planned Windows desktop UI and guest setup.
+- `windows-server/` — WPF server application plus Hyper-V lifecycle and
+  initial provisioning core; guest setup and installer remain pending.
 - `android-client/` — native Android launcher and pinned FreeRDP engine
   dependency; pairing and DualDesk-specific controls remain unimplemented.
 - `shared/` — planned protocol definitions and cross-platform contracts.
