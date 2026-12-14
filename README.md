@@ -12,8 +12,9 @@ a manually entered RDP endpoint, and save endpoint addresses locally without
 credentials. The host core can generate commands to create a Gen-2 Windows VM
 from a user-supplied ISO, but this operation is covered only by fake-runner
 tests and has not been verified on Windows. There is no runnable Windows
-server UI, DualDesk pairing, installer, or verified end-to-end DualDesk
-session.
+DualDesk pairing or verified end-to-end DualDesk session. Windows installer
+and Android debug APK installers are being generated as GitHub Actions
+artifacts; neither is a signed public release.
 Mouse gestures currently use upstream FreeRDP behavior; a distinct true-touch
 mode is not implemented. Do not infer support for GPU acceleration, games,
 hardware video decoding, or touch keyboard behavior.

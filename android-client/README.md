@@ -30,6 +30,11 @@ has not been validated on an emulator or a physical Galaxy S24 Ultra. Hardware
 decoding, codec negotiation, RDP latency, audio, thermal behavior, peripherals,
 and 120 FPS remain unverified.
 
+Download the installable debug APK from the `DualDesk-Android-debug` artifact
+attached to a successful `Android client` workflow run. It is signed with the
+CI debug key and is intended for testing; it is not a distributable production
+release or a supported update channel.
+
 FreeRDP is included as a submodule pinned to upstream release `3.33.0`; its
 MPL-2.0 license is at
 `third_party/FreeRDP/LICENSE`. Its Android build also compiles native media
