@@ -13,8 +13,32 @@
   "oneOf": [
     {
       "properties": {
+        "type": { "const": "server.query" },
+        "payload": { "$ref": "#/$defs/empty" }
+      }
+    },
+    {
+      "properties": {
         "type": { "const": "server.status" },
         "payload": { "$ref": "#/$defs/serverStatus" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "workspace.status" },
+        "payload": { "$ref": "#/$defs/empty" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "device.pair" },
+        "payload": { "$ref": "#/$defs/devicePair" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "device.paired" },
+        "payload": { "$ref": "#/$defs/devicePaired" }
       }
     },
     {
@@ -90,6 +114,24 @@
       "required": ["deviceId"],
       "properties": {
         "deviceId": { "type": "string", "format": "uuid" }
+      },
+      "additionalProperties": false
+    },
+    "devicePair": {
+      "type": "object",
+      "required": ["code", "deviceName"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[0-9]{6}$" },
+        "deviceName": { "type": "string", "minLength": 1, "maxLength": 64 }
+      },
+      "additionalProperties": false
+    },
+    "devicePaired": {
+      "type": "object",
+      "required": ["deviceId", "accessToken"],
+      "properties": {
+        "deviceId": { "type": "string", "format": "uuid" },
+        "accessToken": { "type": "string", "minLength": 32, "maxLength": 128 }
       },
       "additionalProperties": false
     },

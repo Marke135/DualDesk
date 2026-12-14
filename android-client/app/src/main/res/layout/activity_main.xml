@@ -32,6 +32,86 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:text="@string/server_pairing_title"
+            android:textColor="@color/foreground"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/paired_server_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/not_paired"
+            android:textColor="@color/muted" />
+
+        <Button
+            android:id="@+id/pair_server_button"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
+            android:backgroundTint="@color/accent"
+            android:text="@string/scan_pairing_qr"
+            android:textColor="@color/background"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/workspace_status_button"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="6dp"
+            android:backgroundTint="@color/surface"
+            android:text="@string/check_workspace"
+            android:textColor="@color/foreground" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/start_workspace_button"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:backgroundTint="@color/surface"
+                android:text="@string/start_workspace"
+                android:textColor="@color/foreground" />
+
+            <Button
+                android:id="@+id/stop_workspace_button"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:backgroundTint="@color/surface"
+                android:text="@string/stop_workspace"
+                android:textColor="@color/foreground" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/revoke_pairing_button"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="4dp"
+            android:backgroundTint="@color/surface"
+            android:text="@string/revoke_pairing"
+            android:textColor="@color/foreground" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:layout_marginBottom="12dp"
+            android:text="@string/rdp_connect_title"
+            android:textColor="@color/foreground"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:labelFor="@id/host_input"
             android:text="@string/host_label"
             android:textColor="@color/foreground"
@@ -125,5 +205,13 @@
             android:text="@string/credentials_note"
             android:textColor="@color/muted"
             android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/control_security_note"
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
     </LinearLayout>
 </ScrollView>

@@ -5,16 +5,16 @@ workspace hosted in a VM and accessed from a native Android client.
 
 ## Status
 
-**Architecture, repository foundation, a validated control schema, an
-unverified Hyper-V lifecycle/provisioning core, and an initial Android RDP
-client.** The Android client can build a debug APK, open a FreeRDP session to
-a manually entered RDP endpoint, and save endpoint addresses locally without
-credentials. The host core can generate commands to create a Gen-2 Windows VM
-from a user-supplied ISO, but this operation is covered only by fake-runner
-tests and has not been verified on Windows. There is no runnable Windows
-DualDesk pairing or verified end-to-end DualDesk session. Windows installer
-and Android debug APK installers are being generated as GitHub Actions
-artifacts; neither is a signed public release.
+**WPF Windows Server, a Hyper-V VM lifecycle/provisioning core, an HTTPS LAN
+pairing/control API, and a native Android RDP client.** The server presents a
+certificate-pinned QR and one-use pairing code; Android stores its paired
+token in Android Keystore and can query/start/stop the workspace. The Android
+client can open an RDP session to a manually entered guest endpoint and save
+addresses locally without credentials. CI builds a Windows installer and an
+installable Android debug APK. These builds do not prove Hyper-V VM creation
+on the target laptop or a complete Windows-guest-to-phone RDP session.
+Provisioning is command-tested but not yet verified on a physical Hyper-V
+host.
 Mouse gestures currently use upstream FreeRDP behavior; a distinct true-touch
 mode is not implemented. Do not infer support for GPU acceleration, games,
 hardware video decoding, or touch keyboard behavior.
@@ -27,11 +27,11 @@ with that guest.
 
 ## Repository map
 
-- `windows-server/` — WPF server application plus Hyper-V lifecycle and
-  initial provisioning core; guest setup and installer remain pending.
-- `android-client/` — native Android launcher and pinned FreeRDP engine
-  dependency; pairing and DualDesk-specific controls remain unimplemented.
-- `shared/` — planned protocol definitions and cross-platform contracts.
+- `windows-server/` — WPF server application, HTTPS pairing/control listener,
+  Hyper-V lifecycle/provisioning core, and installer recipe.
+- `android-client/` — native Android app, pinned FreeRDP engine, QR pairing,
+  encrypted control credentials, and RDP endpoint launcher.
+- `shared/` — versioned protocol definitions and cross-platform contracts.
 - `docs/` — technical audit, architecture, protocol, and limitations.
 - `scripts/` — reproducible development and test scripts, when implemented.
 - `releases/` — local release output; binaries are not committed.
@@ -54,16 +54,44 @@ with that guest.
 See [the audit](docs/technical-audit.md), [architecture](docs/architecture.md),
 and [protocol notes](docs/protocol.md) for the reasoning and known limits.
 
-The currently implemented host control-message schema can be tested with
-`cd shared/protocol && npm ci && npm test`. This checks message shape only; it
-does not establish a working network connection or application integration.
+The host control-message schema can be tested with
+`cd shared/protocol && npm ci && npm test`. Windows CI also exercises the
+HTTPS control listener, pairing, token-authenticated workspace commands, and
+revocation using a fake VM command runner.
 The RDP data path uses the RDP protocol, not these JSON control messages.
 The Hyper-V lifecycle core unit tests can be run with
 `dotnet test windows-server/tests/DualDesk.Host.Core.Tests/DualDesk.Host.Core.Tests.csproj`;
 they use a fake PowerShell runner and do not test Hyper-V on Windows.
-Android endpoint validation and the debug APK build are covered by the
-`Android client` GitHub Actions workflow. Its debug APK is an artifact, not a
-tested release build.
+Android endpoint and QR configuration validation plus debug APK build are
+covered by the `Android client` GitHub Actions workflow. The APK and Windows
+installer are downloadable from their successful workflow run artifacts; they
+are test builds, not production releases. The installer is not code-signed;
+the APK is signed with the CI debug key.
+
+## Installation and first connection
+
+1. On a supported Windows edition, enable Hyper-V and firmware virtualization,
+   then download and run the `DualDesk-Server-Windows-Installer` artifact from
+   a successful Windows workflow. Approve the administrator prompt.
+2. Obtain a licensed Windows ISO. In DualDesk Server, select the ISO, select
+   an existing Hyper-V virtual switch (an external switch is needed if the
+   phone must reach the guest directly), set CPU/memory, and create the VM.
+3. Install Windows in the VM using Hyper-V Manager/VMConnect. Inside the guest,
+   enable Remote Desktop, use a password-protected account, keep NLA enabled,
+   and ensure the guest firewall permits RDP only on the trusted LAN. Guest
+   installation, RDP setup, and discovering the guest IP are manual today.
+4. On the host, run DualDesk Server. Scan its QR in the Android app and enter
+   the one-time pairing code shown separately in the Windows window. This
+   pairs the Android device to the host control API; it does not contain RDP
+   credentials and does not itself open an RDP session.
+5. Use the Android workspace controls to start/check/stop the VM. Enter the
+   guest's LAN IP and RDP port (normally 3389) in the client and connect.
+   Enter the Windows guest credentials only in FreeRDP.
+
+The host control listener uses TCP 47821/TLS and the installer adds a local
+subnet-only Windows Firewall rule. The guest RDP firewall rule is separate.
+The host TLS certificate and pairing token table are currently ephemeral;
+after restarting the Windows app, scan its new QR and pair again.
 
 ## Prerequisites and validation
 

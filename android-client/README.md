@@ -5,14 +5,23 @@ then launches the pinned FreeRDP Android session. Windows credentials are
 entered by the RDP session and are not placed in the connection URI or this
 launcher. The current build is ARM64, targeting Android 10+.
 
-This is a connection client, not yet a complete DualDesk client: QR pairing,
-server discovery, control-plane integration, a DualDesk session toolbar, and
-reconnect handling are not implemented. RDP addresses can be saved locally;
-only the host and port are stored, never credentials. The session view and its
+The client can scan the server's pairing QR, ask for the separately displayed
+one-time code, pin the server's HTTPS certificate, and store the returned
+device token encrypted with an Android Keystore AES key. It can check, start,
+stop, and revoke its paired workspace through the JSON control protocol.
+RDP addresses can be saved locally; only the host and port are stored, never
+credentials. The session view and its
 touch-to-mouse gestures come from upstream FreeRDP. There is no separate
 DualDesk Mouse Mode, RDPEI multi-touch implementation, or Windows Touch
 Keyboard validation; do not describe the existing gestures as true Windows
 touch input.
+
+The control token is held only in server process memory, and the TLS
+certificate is regenerated on each server launch. A server restart therefore
+requires rescanning the new QR and pairing again. The scanned QR is not a
+credential; never add a pairing token or Windows password to it. The RDP guest
+address is still entered separately because automatic guest provisioning and
+RDP configuration have not been implemented.
 
 Android SDK 36, build-tools 36.0.0, NDK, and CMake versions are pinned in
 `build.gradle` and `.github/workflows/android-client.yml`. Build and run the

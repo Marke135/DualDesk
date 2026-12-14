@@ -36,4 +36,9 @@ Name: "{group}\DualDesk Server"; Filename: "{app}\{#AppExeName}"
 Name: "{autodesktop}\DualDesk Server"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""DualDesk Control"""; Flags: runhidden waituntilterminated ignoreexitcode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""DualDesk Control"" dir=in action=allow protocol=TCP localport=47821 remoteip=localsubnet profile=any"; Flags: runhidden waituntilterminated
 Filename: "{app}\{#AppExeName}"; Description: "Launch DualDesk Server"; Flags: postinstall nowait skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""DualDesk Control"""; Flags: runhidden waituntilterminated ignoreexitcode

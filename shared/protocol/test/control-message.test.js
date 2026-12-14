@@ -38,12 +38,28 @@ test("accepts a running workspace with a pinned RDP endpoint", () => {
 });
 
 test("accepts server status and device revocation messages", () => {
+  assert.equal(validate(envelope("server.query", {})), true);
   assert.equal(
     validate(envelope("server.status", { state: "running", version: "0.1.0" })),
     true,
   );
   assert.equal(
     validate(envelope("device.revoke", { deviceId: "123e4567-e89b-42d3-a456-426614174000" })),
+    true,
+  );
+});
+
+test("accepts device pairing and workspace status messages", () => {
+  assert.equal(validate(envelope("workspace.status", {})), true);
+  assert.equal(
+    validate(envelope("device.pair", { code: "004281", deviceName: "Galaxy S24 Ultra" })),
+    true,
+  );
+  assert.equal(
+    validate(envelope("device.paired", {
+      deviceId: "123e4567-e89b-42d3-a456-426614174000",
+      accessToken: "a".repeat(43),
+    })),
     true,
   );
 });
@@ -62,6 +78,14 @@ test("rejects malformed or out-of-range control payloads", () => {
     false,
   );
   assert.equal(validate(envelope("device.revoke", { deviceId: "not-a-uuid" })), false);
+  assert.equal(validate(envelope("device.pair", { code: "4281", deviceName: "phone" })), false);
+  assert.equal(
+    validate(envelope("device.paired", {
+      deviceId: "123e4567-e89b-42d3-a456-426614174000",
+      accessToken: "short",
+    })),
+    false,
+  );
   assert.equal(validate(envelope("unknown.command", {})), false);
 });
 

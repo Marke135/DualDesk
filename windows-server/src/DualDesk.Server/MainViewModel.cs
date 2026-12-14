@@ -2,8 +2,11 @@ using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using DualDesk.Host.Core;
+using QRCoder;
 
 namespace DualDesk.Server;
 
@@ -11,6 +14,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 {
     private const long OneGiB = 1024L * 1024 * 1024;
     private readonly HyperVVirtualMachineManager _manager;
+    private readonly LocalControlServer _controlServer;
     private bool _isBusy;
     private string _vmName = "DualDesk-Workspace";
     private string _stateText = "Unknown";
@@ -21,19 +25,27 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _errorMessage = string.Empty;
     private string _windowsIsoPath = string.Empty;
     private string _virtualSwitchName = "Default Switch";
+    private string _pairingCodeText = "Starting control service...";
+    private string _controlEndpoint = "Not available";
+    private string _controlServerStatus = "Starting";
+    private ImageSource? _pairingQrCode;
     private int _processorCount = 4;
     private int _startupMemoryGiB = 4;
 
     public MainViewModel(HyperVVirtualMachineManager manager)
     {
         _manager = manager;
+        _controlServer = new LocalControlServer(manager);
+        _controlServer.PairingCodeConsumed += () =>
+            System.Windows.Application.Current.Dispatcher.Invoke(
+                () => PairingCodeText = "Paired — renew to add another device");
         RefreshCommand = new RelayCommand(RefreshAsync);
         StartCommand = new RelayCommand(StartAsync, () => !_isBusy);
         RestartCommand = new RelayCommand(RestartAsync, () => !_isBusy);
         StopCommand = new RelayCommand(StopAsync, () => !_isBusy);
         CreateCommand = new RelayCommand(CreateAsync, () => !_isBusy);
         BrowseIsoCommand = new RelayCommand(BrowseIsoAsync);
-        _ = RefreshAsync();
+        RenewPairingCommand = new RelayCommand(RenewPairingCode);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -44,6 +56,31 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand StopCommand { get; }
     public ICommand CreateCommand { get; }
     public ICommand BrowseIsoCommand { get; }
+    public ICommand RenewPairingCommand { get; }
+
+    public ImageSource? PairingQrCode
+    {
+        get => _pairingQrCode;
+        private set => SetProperty(ref _pairingQrCode, value);
+    }
+
+    public string PairingCodeText
+    {
+        get => _pairingCodeText;
+        private set => SetProperty(ref _pairingCodeText, value);
+    }
+
+    public string ControlEndpoint
+    {
+        get => _controlEndpoint;
+        private set => SetProperty(ref _controlEndpoint, value);
+    }
+
+    public string ControlServerStatus
+    {
+        get => _controlServerStatus;
+        private set => SetProperty(ref _controlServerStatus, value);
+    }
 
     public string VmName
     {
@@ -111,6 +148,27 @@ public sealed class MainViewModel : INotifyPropertyChanged
         set => SetProperty(ref _startupMemoryGiB, value);
     }
 
+    public async Task InitializeAsync()
+    {
+        try
+        {
+            await _controlServer.StartAsync();
+            PairingQrCode = CreateQrCode(_controlServer.PairingUri);
+            PairingCodeText = FormatPairingCode(_controlServer.PairingCode);
+            ControlEndpoint = _controlServer.PairingUri;
+            ControlServerStatus = "HTTPS control listener is running";
+            await RefreshAsync();
+        }
+        catch (Exception exception)
+        {
+            ControlServerStatus = "Control listener unavailable";
+            PairingCodeText = "Unavailable";
+            ErrorMessage = exception.Message;
+        }
+    }
+
+    public ValueTask ShutdownControlAsync() => _controlServer.DisposeAsync();
+
     private Task BrowseIsoAsync()
     {
         var dialog = new OpenFileDialog
@@ -123,6 +181,39 @@ public sealed class MainViewModel : INotifyPropertyChanged
             WindowsIsoPath = dialog.FileName;
         return Task.CompletedTask;
     }
+
+    private Task RenewPairingCode()
+    {
+        if (string.IsNullOrEmpty(_controlServer.PairingUri))
+        {
+            ErrorMessage = "The secure control listener is not running.";
+            return Task.CompletedTask;
+        }
+
+        _controlServer.RenewPairingCode();
+        PairingCodeText = FormatPairingCode(_controlServer.PairingCode);
+        ErrorMessage = string.Empty;
+        ActivityMessage = "A new one-time pairing code is valid for five minutes.";
+        return Task.CompletedTask;
+    }
+
+    private static ImageSource CreateQrCode(string content)
+    {
+        using var generator = new QRCodeGenerator();
+        using var qrData = generator.CreateQrCode(content, QRCodeGenerator.ECCLevel.Q);
+        var imageBytes = new PngByteQRCode(qrData).GetGraphic(8);
+        using var stream = new MemoryStream(imageBytes);
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.StreamSource = stream;
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
+    private static string FormatPairingCode(string code) =>
+        string.IsNullOrEmpty(code) ? "Unavailable" : string.Join(" ", code.ToCharArray());
 
     private async Task RefreshAsync()
     {

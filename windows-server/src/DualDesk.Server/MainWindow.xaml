@@ -91,6 +91,27 @@
                     </StackPanel>
                 </Border>
 
+                <Border Background="#151D28" CornerRadius="10" Padding="18" Margin="0,0,0,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="190" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Pair an Android device" Foreground="#F1F5F9" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="Scan this QR in DualDesk Client, then enter the one-time code. The QR contains only the HTTPS address and certificate fingerprint." Foreground="#9AA8B8" TextWrapping="Wrap" Margin="0,6,12,12" />
+                            <TextBlock Text="{Binding ControlServerStatus}" Foreground="#7DD3FC" />
+                            <TextBlock Text="{Binding PairingCodeText}" Foreground="#F1F5F9" FontSize="24" FontWeight="Bold" Margin="0,8,0,0" />
+                            <TextBlock Text="One use; expires after five minutes." Foreground="#9AA8B8" FontSize="12" Margin="0,2,0,10" />
+                            <Button Content="Renew pairing code" Command="{Binding RenewPairingCommand}" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Padding="12,0" />
+                            <TextBlock Text="{Binding ControlEndpoint}" Foreground="#9AA8B8" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0" />
+                        </StackPanel>
+                        <Border Grid.Column="1" Background="White" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Image Source="{Binding PairingQrCode}" Width="160" Height="160" Stretch="Uniform" />
+                        </Border>
+                    </Grid>
+                </Border>
+
                 <Border Background="#151D28" CornerRadius="10" Padding="18">
                     <StackPanel>
                         <TextBlock Text="Server activity" Foreground="#F1F5F9" FontSize="18" FontWeight="SemiBold" />

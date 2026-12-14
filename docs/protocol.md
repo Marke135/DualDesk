@@ -1,19 +1,20 @@
 # DualDesk control protocol (proposal)
 
-**Status:** an initial JSON Schema and validation tests cover host status,
-workspace lifecycle/status, a certificate-pinned RDP endpoint, device
-revocation, and errors. They are not integrated with a network listener.
-Pairing, discovery, authentication, and client/server integration remain
-unimplemented.
+**Status:** the versioned schema covers server/workspace state, workspace
+lifecycle, device pairing/revocation, a certificate-pinned RDP endpoint, and
+errors. The Windows application now provides an HTTPS LAN control listener;
+Android pairs by scanning a QR configuration and entering the one-time code
+shown on the server. Pairing has no secret in the QR.
 
 Schema: `shared/protocol/schema/control-message.v1.schema.json`.
 Run its shape tests with `cd shared/protocol && npm ci && npm test`.
 
 ## Separate control and data planes
 
-- **DualDesk control plane:** planned local-network JSON protocol for
-  server/VM status, workspace lifecycle, and device management. It must be
-  authenticated and encrypted and must not expose secrets through discovery.
+- **DualDesk control plane:** local-network HTTPS JSON protocol for server/VM
+  status, workspace lifecycle, and device pairing/revocation. It uses a pinned
+  ephemeral TLS certificate and bearer tokens issued after one-time-code
+  pairing; the QR carries no secret.
 - **Interactive session:** Windows RDP over TLS with Network Level
   Authentication. FreeRDP on Android is the selected native client engine.
   Windows credentials are separate from device pairing.
@@ -41,16 +42,32 @@ Control messages use UTF-8 JSON with a versioned envelope:
 `requestId` correlates request and response messages. Unknown versions or
 malformed payloads fail explicitly; they must not be interpreted as a success.
 
-## Implemented schema families (not yet transported)
+## Message families
 
 - `server.status`
-- `workspace.start`, `workspace.stop`, `workspace.state`
+- `server.query`
+- `workspace.status`, `workspace.start`, `workspace.stop`, `workspace.state`
+- `device.pair`, `device.paired`
 - `device.revoke`
 - `error`
 
 Workspace state may include `rdpEndpoint` with a SHA-256 certificate
 fingerprint. The fingerprint is public identity data, not a credential. Never
 include Windows passwords or pairing secrets in messages, URLs, or QR codes.
+The QR contains only `dualdesk://pair?host=...&port=...&fingerprint=...&version=1`.
+It pins the ephemeral HTTPS server certificate; it does not contain a pairing
+code, access token, or Windows credential. The user enters the short-lived
+one-time code displayed by the Windows app. On success, the server returns a
+random device token over pinned TLS. Android stores that token encrypted with
+an Android Keystore AES key. Host tokens are currently held in process memory,
+so restarting the server requires pairing again; persistent DPAPI storage is
+not yet implemented.
+
+The host listener is local-network control only, protected by HTTPS certificate
+pinning, a one-use pairing code (five-minute lifetime, five failed attempts),
+and bearer tokens for paired-device commands.
+The installer limits its Windows Firewall rule to the local subnet. It is not
+an Internet-access design.
 Every response/error must identify the request where one exists. Errors
 include a stable code and user-safe explanation; secrets and raw stack traces
 are not sent to clients.
@@ -73,8 +90,9 @@ tests against the guest Windows shell and real applications.
 
 - Bump the major version for incompatible envelope or control changes.
 - Add fields compatibly and define behavior for absent fields before shipping.
-- Pairing tokens are random, one-use/short-lived, and bound to the approved
-  device. Store only protected credentials on the host.
+- Pairing codes are short-lived and one-use; access tokens are random and
+  bound to an approved device. Tokens are currently held in host memory only;
+  persistent host token storage must use DPAPI.
 - Device revocation terminates active sessions and invalidates credentials.
 - Do not log pairing tokens, private keys, or raw user text.
 - Implement bounded message sizes, rate limits, and input validation.

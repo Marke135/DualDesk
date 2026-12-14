@@ -1,6 +1,8 @@
 # .NET
 **/bin/
 **/obj/
+**/publish/
+windows-server/installer/output/
 *.user
 *.suo
 

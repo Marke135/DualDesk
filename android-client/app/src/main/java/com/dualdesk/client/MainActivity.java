@@ -4,6 +4,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -12,8 +14,11 @@ import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.journeyapps.barcodescanner.ScanContract;
+import com.journeyapps.barcodescanner.ScanOptions;
 import com.freerdp.freerdpcore.presentation.SessionActivity;
 
 import java.util.ArrayList;
@@ -22,6 +27,10 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import org.json.JSONObject;
 
 public final class MainActivity extends AppCompatActivity
 {
@@ -33,6 +42,25 @@ public final class MainActivity extends AppCompatActivity
 	private TextView statusView;
 	private Spinner savedEndpointsSpinner;
 	private ArrayAdapter<RdpEndpoint> savedEndpointsAdapter;
+	private TextView pairedServerView;
+	private PairingStore pairingStore;
+	private PairedServer pairedServer;
+	private PairingConfig pendingPairingConfig;
+	private final ExecutorService controlExecutor = Executors.newSingleThreadExecutor();
+	private final ActivityResultLauncher<ScanOptions> qrScanner =
+	    registerForActivityResult(new ScanContract(), result -> {
+		    if (result.getContents() == null)
+			    return;
+		    try
+		    {
+			    pendingPairingConfig = PairingConfig.parse(result.getContents());
+			    promptForPairingCode();
+		    }
+		    catch (IllegalArgumentException exception)
+		    {
+			    statusView.setText(exception.getMessage());
+		    }
+	    });
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState)
@@ -43,6 +71,17 @@ public final class MainActivity extends AppCompatActivity
 		hostInput = findViewById(R.id.host_input);
 		portInput = findViewById(R.id.port_input);
 		statusView = findViewById(R.id.status_text);
+		pairedServerView = findViewById(R.id.paired_server_text);
+		pairingStore = new PairingStore(this);
+		try
+		{
+			pairedServer = pairingStore.load();
+			updatePairedServerStatus();
+		}
+		catch (IllegalStateException exception)
+		{
+			statusView.setText(exception.getMessage());
+		}
 		savedEndpointsSpinner = findViewById(R.id.saved_endpoints_spinner);
 		savedEndpointsAdapter = new ArrayAdapter<>(this,
 		        R.layout.saved_endpoint_spinner_item, new ArrayList<>());
@@ -73,7 +112,24 @@ public final class MainActivity extends AppCompatActivity
 		saveButton.setOnClickListener(view -> saveComputer());
 		Button forgetButton = findViewById(R.id.forget_computer_button);
 		forgetButton.setOnClickListener(view -> forgetSelectedComputer());
+		Button pairButton = findViewById(R.id.pair_server_button);
+		pairButton.setOnClickListener(view -> scanPairingQr());
+		Button workspaceStatusButton = findViewById(R.id.workspace_status_button);
+		workspaceStatusButton.setOnClickListener(view -> requestWorkspace("workspace.status"));
+		Button startWorkspaceButton = findViewById(R.id.start_workspace_button);
+		startWorkspaceButton.setOnClickListener(view -> requestWorkspace("workspace.start"));
+		Button stopWorkspaceButton = findViewById(R.id.stop_workspace_button);
+		stopWorkspaceButton.setOnClickListener(view -> requestWorkspace("workspace.stop"));
+		Button revokePairingButton = findViewById(R.id.revoke_pairing_button);
+		revokePairingButton.setOnClickListener(view -> revokePairing());
 		loadSavedComputers();
+	}
+
+	@Override
+	protected void onDestroy()
+	{
+		controlExecutor.shutdownNow();
+		super.onDestroy();
 	}
 
 	private void connect()
@@ -193,5 +249,151 @@ public final class MainActivity extends AppCompatActivity
 
 		statusView.setText(R.string.connecting);
 		startActivity(intent);
+	}
+
+	private void scanPairingQr()
+	{
+		ScanOptions options = new ScanOptions();
+		options.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
+		options.setPrompt(getString(R.string.scan_pairing_qr));
+		options.setBeepEnabled(false);
+		options.setOrientationLocked(false);
+		options.setBarcodeImageEnabled(false);
+		qrScanner.launch(options);
+	}
+
+	private void promptForPairingCode()
+	{
+		EditText codeInput = new EditText(this);
+		codeInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+		codeInput.setFilters(new InputFilter[] { new InputFilter.LengthFilter(6) });
+		codeInput.setSingleLine(true);
+		codeInput.setHint(R.string.pairing_code_hint);
+
+		new androidx.appcompat.app.AlertDialog.Builder(this)
+		    .setTitle(R.string.pairing_code_title)
+		    .setMessage(R.string.pairing_code_message)
+		    .setView(codeInput)
+		    .setNegativeButton(android.R.string.cancel, null)
+		    .setPositiveButton(R.string.pair, (dialog, which) -> {
+			    String code = codeInput.getText().toString().trim();
+			    if (!code.matches("[0-9]{6}"))
+			    {
+				    statusView.setText(R.string.invalid_pairing_code);
+				    return;
+			    }
+			    pairWithServer(pendingPairingConfig, code);
+		    })
+		    .show();
+	}
+
+	private void pairWithServer(PairingConfig config, String code)
+	{
+		statusView.setText(R.string.pairing_in_progress);
+		controlExecutor.execute(() -> {
+			try
+			{
+				JSONObject response = new PinnedControlClient(config)
+				                         .pair(code, getDeviceName());
+				JSONObject payload = response.getJSONObject("payload");
+				PairedServer server = new PairedServer(
+				    config,
+				    payload.getString("deviceId"),
+				    payload.getString("accessToken"));
+				pairingStore.save(server);
+				pairedServer = server;
+				runOnUiThread(() -> {
+					updatePairedServerStatus();
+					statusView.setText(R.string.pairing_succeeded);
+				});
+			}
+			catch (Exception exception)
+			{
+				showControlError(exception);
+			}
+		});
+	}
+
+	private void requestWorkspace(String type)
+	{
+		PairedServer server = pairedServer;
+		if (server == null)
+		{
+			statusView.setText(R.string.pair_device_first);
+			return;
+		}
+
+		statusView.setText(R.string.control_request_in_progress);
+		controlExecutor.execute(() -> {
+			try
+			{
+				JSONObject response = new PinnedControlClient(server.config)
+				                         .send(type, new JSONObject(), server.accessToken);
+				String state = response.getJSONObject("payload").optString("state", "unknown");
+				runOnUiThread(() -> statusView.setText(getString(R.string.workspace_state, state)));
+			}
+			catch (Exception exception)
+			{
+				showControlError(exception);
+			}
+		});
+	}
+
+	private void revokePairing()
+	{
+		PairedServer server = pairedServer;
+		if (server == null)
+		{
+			statusView.setText(R.string.pair_device_first);
+			return;
+		}
+
+		statusView.setText(R.string.control_request_in_progress);
+		controlExecutor.execute(() -> {
+			try
+			{
+				JSONObject payload = new JSONObject();
+				payload.put("deviceId", server.deviceId);
+				new PinnedControlClient(server.config).send(
+				    "device.revoke", payload, server.accessToken);
+				pairingStore.clear();
+				pairedServer = null;
+				runOnUiThread(() -> {
+					updatePairedServerStatus();
+					statusView.setText(R.string.pairing_revoked);
+				});
+			}
+			catch (Exception exception)
+			{
+				showControlError(exception);
+			}
+		});
+	}
+
+	private void updatePairedServerStatus()
+	{
+		if (pairedServer == null)
+			pairedServerView.setText(R.string.not_paired);
+		else
+			pairedServerView.setText(getString(
+			    R.string.paired_to_server,
+			    pairedServer.config.host,
+			    pairedServer.config.port));
+	}
+
+	private void showControlError(Exception exception)
+	{
+		runOnUiThread(() -> statusView.setText(getString(
+		    R.string.control_error, exception.getMessage() == null
+		                               ? exception.getClass().getSimpleName()
+		                               : exception.getMessage())));
+	}
+
+	private String getDeviceName()
+	{
+		String name = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL.trim();
+		if (name.isEmpty())
+			return "Android device";
+		return name.length() <= 64 ? name : name.substring(0, 64);
 	}
 }
