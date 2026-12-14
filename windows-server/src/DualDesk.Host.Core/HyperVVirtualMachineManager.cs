@@ -37,6 +37,21 @@ public sealed class HyperVVirtualMachineManager
     public Task<VirtualMachineStatus> GetStatusAsync(CancellationToken cancellationToken = default) =>
         ExecuteAndReadStatusAsync("", cancellationToken);
 
+    public async Task<IReadOnlyList<VirtualSwitchInfo>> GetVirtualSwitchesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        const string script = """
+            $ErrorActionPreference = 'Stop'
+            Import-Module Hyper-V -ErrorAction Stop
+            $switches = @(Get-VMSwitch -ErrorAction Stop | Select-Object Name, SwitchType)
+            ConvertTo-Json -InputObject $switches -Compress
+            """;
+
+        var json = await _commandRunner.ExecuteAsync(script, cancellationToken)
+            .ConfigureAwait(false);
+        return ParseVirtualSwitches(json);
+    }
+
     public Task<VirtualMachineStatus> StartAsync(CancellationToken cancellationToken = default) =>
         ExecuteAndReadStatusAsync(
             $"Start-VM -Name '{_vmName}' -ErrorAction Stop | Out-Null",
@@ -203,6 +218,40 @@ public sealed class HyperVVirtualMachineManager
 
     private static string PowerShellLiteral(string value) => value.Replace("'", "''");
 
+    private static IReadOnlyList<VirtualSwitchInfo> ParseVirtualSwitches(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        VirtualSwitchDto[] switches = root.ValueKind switch
+        {
+            JsonValueKind.Array =>
+                JsonSerializer.Deserialize<VirtualSwitchDto[]>(json, JsonOptions) ?? [],
+            JsonValueKind.Object =>
+                [JsonSerializer.Deserialize<VirtualSwitchDto>(json, JsonOptions)
+                 ?? throw new InvalidOperationException("Hyper-V returned an empty virtual switch.")],
+            JsonValueKind.Null => [],
+            _ => throw new InvalidOperationException(
+                "Hyper-V returned virtual switches in an unsupported JSON format.")
+        };
+
+        return switches
+            .Select(item => item ?? throw new InvalidOperationException(
+                "Hyper-V returned a null virtual switch entry."))
+            .Select(item =>
+            {
+                if (string.IsNullOrWhiteSpace(item.Name) ||
+                    string.IsNullOrWhiteSpace(item.SwitchType))
+                {
+                    throw new InvalidOperationException(
+                        "Hyper-V returned a virtual switch without a name or switch type.");
+                }
+
+                return new VirtualSwitchInfo(item.Name, item.SwitchType);
+            })
+            .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
     private static string? ParseGuestIpAddress(string? address) =>
         System.Net.IPAddress.TryParse(address, out var parsed) &&
         parsed.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
@@ -224,5 +273,11 @@ public sealed class HyperVVirtualMachineManager
         public long MemoryAssignedBytes { get; init; }
         public string? Status { get; init; }
         public string? GuestIpAddress { get; init; }
+    }
+
+    private sealed class VirtualSwitchDto
+    {
+        public string? Name { get; init; }
+        public string? SwitchType { get; init; }
     }
 }

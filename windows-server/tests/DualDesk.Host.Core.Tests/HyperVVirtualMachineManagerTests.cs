@@ -25,6 +25,36 @@ public sealed class HyperVVirtualMachineManagerTests
     }
 
     [Fact]
+    public async Task GetVirtualSwitchesReturnsDiscoveredNamesAndTypes()
+    {
+        var runner = new FakeCommandRunner(
+            """[{"Name":"Private Lab","SwitchType":"Private"},{"Name":"LAN","SwitchType":"External"}]""");
+        var manager = new HyperVVirtualMachineManager("DualDesk-Workspace", runner);
+
+        var switches = await manager.GetVirtualSwitchesAsync();
+
+        Assert.Equal(new[] { "LAN", "Private Lab" }, switches.Select(item => item.Name));
+        Assert.Equal("External", switches[0].SwitchType);
+        Assert.Contains("Get-VMSwitch", runner.Script);
+    }
+
+    [Fact]
+    public async Task GetVirtualSwitchesHandlesOneAndNoResults()
+    {
+        var singleRunner = new FakeCommandRunner(
+            """{"Name":"Default Switch","SwitchType":"Internal"}""");
+        var manager = new HyperVVirtualMachineManager("DualDesk-Workspace", singleRunner);
+        var single = await manager.GetVirtualSwitchesAsync();
+
+        Assert.Single(single);
+        Assert.Equal("Default Switch", single[0].Name);
+
+        var emptyRunner = new FakeCommandRunner("[]");
+        var emptyManager = new HyperVVirtualMachineManager("DualDesk-Workspace", emptyRunner);
+        Assert.Empty(await emptyManager.GetVirtualSwitchesAsync());
+    }
+
+    [Fact]
     public async Task StartRunsTheNamedVmAndReturnsItsStatus()
     {
         var runner = new FakeCommandRunner(RunningVmJson);

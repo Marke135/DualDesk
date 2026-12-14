@@ -76,6 +76,7 @@
                                 <RowDefinition Height="42" />
                                 <RowDefinition Height="42" />
                                 <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
                             </Grid.RowDefinitions>
 
                             <TextBlock Grid.Row="0" Text="Windows ISO" Foreground="#F1F5F9" VerticalAlignment="Center" />
@@ -83,13 +84,31 @@
                             <Button Grid.Row="0" Grid.Column="2" Content="Browse" Command="{Binding BrowseIsoCommand}" Style="{StaticResource SecondaryButton}" Margin="8,4,0,4" />
 
                             <TextBlock Grid.Row="1" Text="Virtual switch" Foreground="#F1F5F9" VerticalAlignment="Center" />
-                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding VirtualSwitchName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" />
+                            <ComboBox Grid.Row="1" Grid.Column="1"
+                                      ItemsSource="{Binding VirtualSwitches}"
+                                      SelectedItem="{Binding SelectedVirtualSwitch, Mode=TwoWay}"
+                                      Background="#0C1118"
+                                      Foreground="#F1F5F9"
+                                      BorderBrush="#2A394B"
+                                      Margin="0,4,0,4"
+                                      Padding="8,5" />
+                            <Button Grid.Row="1" Grid.Column="2" Content="Refresh"
+                                    Command="{Binding RefreshSwitchesCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Margin="8,4,0,4" />
 
-                            <TextBlock Grid.Row="2" Text="Processors" Foreground="#F1F5F9" VerticalAlignment="Center" />
-                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ProcessorCount, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                                       Text="{Binding SwitchStatusText}"
+                                       Foreground="#9AA8B8"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center" />
 
-                            <TextBlock Grid.Row="3" Text="Memory startup" Foreground="#F1F5F9" VerticalAlignment="Center" />
-                            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding StartupMemoryGiB, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" />
+                            <TextBlock Grid.Row="3" Text="Processors" Foreground="#F1F5F9" VerticalAlignment="Center" />
+                            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ProcessorCount, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" />
+
+                            <TextBlock Grid.Row="4" Text="Memory startup" Foreground="#F1F5F9" VerticalAlignment="Center" />
+                            <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding StartupMemoryGiB, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputBox}" />
                         </Grid>
 
                         <Button Content="Create workspace VM" Command="{Binding CreateCommand}" Style="{StaticResource AccentButton}" Margin="0,14,0,0" />

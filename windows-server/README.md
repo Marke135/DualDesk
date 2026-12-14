@@ -39,9 +39,12 @@ The intended implementation has two separate responsibilities:
 - A host-side controller for VM lifecycle and configuration.
 - A Windows desktop UI and provisioning flow for the guest RDP endpoint.
 
+The setup page discovers existing Hyper-V switches and selects an external
+switch when one is available. It does not create switches or change host
+networking; an external switch may be needed for phone-to-guest LAN access.
 Provisioning does not install Windows, configure a Windows account, enable
-guest RDP, or pair a client. The user must provide
-appropriately licensed installation media and an existing virtual switch.
+guest RDP, or pair a client. The user must provide appropriately licensed
+installation media and an existing virtual switch.
 After installing the guest, RDP must be configured and secured inside that
 guest before a client can connect. RDP handles the guest's display, audio,
 and interactive input in the initial architecture. The server must never

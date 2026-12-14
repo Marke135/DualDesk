@@ -23,10 +23,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _memoryText = "Unavailable";
     private string _guestIpText = "Not available";
     private string _hyperVStatus = "Not queried";
+    private string _switchStatusText = "Virtual switches have not been queried.";
     private string _activityMessage = "The VM state has not been queried.";
     private string _errorMessage = string.Empty;
     private string _windowsIsoPath = string.Empty;
-    private string _virtualSwitchName = "Default Switch";
     private string _pairingCodeText = "Starting control service...";
     private string _controlEndpoint = "Not available";
     private string _controlServerStatus = "Starting";
@@ -34,6 +34,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private int _processorCount = 4;
     private int _startupMemoryGiB = 4;
     private PairedDeviceInfo? _selectedPairedDevice;
+    private VirtualSwitchInfo? _selectedVirtualSwitch;
 
     public MainViewModel(HyperVVirtualMachineManager manager)
     {
@@ -49,11 +50,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
         StartCommand = new RelayCommand(StartAsync, () => !_isBusy);
         RestartCommand = new RelayCommand(RestartAsync, () => !_isBusy);
         StopCommand = new RelayCommand(StopAsync, () => !_isBusy);
-        CreateCommand = new RelayCommand(CreateAsync, () => !_isBusy);
+        CreateCommand = new RelayCommand(
+            CreateAsync, () => !_isBusy && SelectedVirtualSwitch is not null);
+        RefreshSwitchesCommand = new RelayCommand(RefreshSwitchesAsync, () => !_isBusy);
         BrowseIsoCommand = new RelayCommand(BrowseIsoAsync);
         RenewPairingCommand = new RelayCommand(RenewPairingCode);
         RevokeDeviceCommand = new RelayCommand(RevokeSelectedDeviceAsync,
             () => !_isBusy && SelectedPairedDevice is not null);
+    }
+
+    public string SwitchStatusText
+    {
+        get => _switchStatusText;
+        private set => SetProperty(ref _switchStatusText, value);
     }
 
     public PairedDeviceInfo? SelectedPairedDevice
@@ -74,10 +83,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand RestartCommand { get; }
     public ICommand StopCommand { get; }
     public ICommand CreateCommand { get; }
+    public ICommand RefreshSwitchesCommand { get; }
     public ICommand BrowseIsoCommand { get; }
     public ICommand RenewPairingCommand { get; }
     public ICommand RevokeDeviceCommand { get; }
     public ObservableCollection<PairedDeviceInfo> PairedDevices { get; } = [];
+    public ObservableCollection<VirtualSwitchInfo> VirtualSwitches { get; } = [];
 
     public ImageSource? PairingQrCode
     {
@@ -157,10 +168,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
         set => SetProperty(ref _windowsIsoPath, value);
     }
 
-    public string VirtualSwitchName
+    public VirtualSwitchInfo? SelectedVirtualSwitch
     {
-        get => _virtualSwitchName;
-        set => SetProperty(ref _virtualSwitchName, value);
+        get => _selectedVirtualSwitch;
+        set
+        {
+            if (!SetProperty(ref _selectedVirtualSwitch, value))
+                return;
+            if (CreateCommand is RelayCommand create)
+                create.RaiseCanExecuteChanged();
+        }
     }
 
     public int ProcessorCount
@@ -193,6 +210,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             PairingCodeText = "Unavailable";
             ErrorMessage = exception.Message;
         }
+
+        await RefreshSwitchesAsync();
     }
 
     public ValueTask ShutdownControlAsync() => _controlServer.DisposeAsync();
@@ -251,6 +270,43 @@ public sealed class MainViewModel : INotifyPropertyChanged
         return Task.CompletedTask;
     }
 
+    private async Task RefreshSwitchesAsync()
+    {
+        _isBusy = true;
+        RaiseCommandAvailability();
+        try
+        {
+            var previousName = SelectedVirtualSwitch?.Name;
+            var switches = await _manager.GetVirtualSwitchesAsync();
+            VirtualSwitches.Clear();
+            foreach (var virtualSwitch in switches)
+                VirtualSwitches.Add(virtualSwitch);
+
+            SelectedVirtualSwitch =
+                VirtualSwitches.FirstOrDefault(item =>
+                    string.Equals(item.Name, previousName, StringComparison.OrdinalIgnoreCase)) ??
+                VirtualSwitches.FirstOrDefault(item =>
+                    string.Equals(item.SwitchType, "External", StringComparison.OrdinalIgnoreCase)) ??
+                VirtualSwitches.FirstOrDefault();
+
+            SwitchStatusText = VirtualSwitches.Count == 0
+                ? "No Hyper-V virtual switches were found. Create one before provisioning the VM."
+                : $"{VirtualSwitches.Count} Hyper-V virtual switch(es) discovered. " +
+                  "An external switch is usually needed for phone-to-guest LAN access.";
+        }
+        catch (Exception exception)
+        {
+            VirtualSwitches.Clear();
+            SelectedVirtualSwitch = null;
+            SwitchStatusText = $"Could not query Hyper-V virtual switches: {exception.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+            RaiseCommandAvailability();
+        }
+    }
+
     private static ImageSource CreateQrCode(string content)
     {
         using var generator = new QRCodeGenerator();
@@ -305,6 +361,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
+        var selectedSwitch = SelectedVirtualSwitch;
+        if (selectedSwitch is null)
+        {
+            SwitchStatusText = "Select an available Hyper-V virtual switch before provisioning.";
+            return;
+        }
+
         if (_processorCount is < 1 or > 64)
         {
             ErrorMessage = "Processor count must be between 1 and 64.";
@@ -330,7 +393,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                     WindowsIsoPath,
                     vmDirectory,
                     diskPath,
-                    VirtualSwitchName,
+                    selectedSwitch.Name,
                     ProcessorCount,
                     (long)StartupMemoryGiB * OneGiB,
                     2L * OneGiB,
@@ -388,15 +451,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
             stop.RaiseCanExecuteChanged();
         if (CreateCommand is RelayCommand create)
             create.RaiseCanExecuteChanged();
+        if (RefreshSwitchesCommand is RelayCommand refreshSwitches)
+            refreshSwitches.RaiseCanExecuteChanged();
         if (RevokeDeviceCommand is RelayCommand revoke)
             revoke.RaiseCanExecuteChanged();
     }
 
-    private void SetProperty<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {
         if (EqualityComparer<T>.Default.Equals(field, value))
-            return;
+            return false;
         field = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        return true;
     }
 }
