@@ -22,6 +22,7 @@
     <string name="pair_device_first">Scan the Windows server QR and pair this device first.</string>
     <string name="control_request_in_progress">Contacting the paired Windows server…</string>
     <string name="workspace_state">Workspace state: %1$s</string>
+    <string name="workspace_state_with_endpoint">Workspace state: %1$s. Guest RDP: %2$s</string>
     <string name="control_error">Control request failed: %1$s</string>
     <string name="control_security_note">Pairing uses HTTPS with the certificate fingerprint pinned from the QR. Windows RDP credentials are separate; the RDP address below must point to the guest, not the host desktop.</string>
     <string name="host_label">RDP host address</string>

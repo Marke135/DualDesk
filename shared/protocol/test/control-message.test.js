@@ -37,6 +37,16 @@ test("accepts a running workspace with a pinned RDP endpoint", () => {
   );
 });
 
+test("accepts a discovered guest endpoint when its RDP certificate is not available", () => {
+  assert.equal(
+    validate(envelope("workspace.state", {
+      state: "running",
+      rdpEndpoint: { host: "192.168.1.40", port: 3389 },
+    })),
+    true,
+  );
+});
+
 test("accepts server status and device revocation messages", () => {
   assert.equal(validate(envelope("server.query", {})), true);
   assert.equal(

@@ -54,11 +54,17 @@ public sealed class LocalControlServerTests
         using var stateJson = JsonDocument.Parse(await state.Content.ReadAsStringAsync());
         Assert.Equal("stopped", stateJson.RootElement.GetProperty("payload")
             .GetProperty("state").GetString());
+        Assert.False(stateJson.RootElement.GetProperty("payload").TryGetProperty(
+            "rdpEndpoint", out _));
 
         using var started = await PostAsync(client, "workspace.start", new { }, Guid.NewGuid());
         using var startedJson = JsonDocument.Parse(await started.Content.ReadAsStringAsync());
-        Assert.Equal("running", startedJson.RootElement.GetProperty("payload")
-            .GetProperty("state").GetString());
+        var startedPayload = startedJson.RootElement.GetProperty("payload");
+        Assert.Equal("running", startedPayload.GetProperty("state").GetString());
+        Assert.Equal("192.168.1.40", startedPayload.GetProperty("rdpEndpoint")
+            .GetProperty("host").GetString());
+        Assert.Equal(3389, startedPayload.GetProperty("rdpEndpoint")
+            .GetProperty("port").GetInt32());
         Assert.Contains("Start-VM -Name 'DualDesk-Workspace'", commandRunner.LastScript);
 
         using var forbiddenRevocation = await PostAsync(client, "device.revoke",
@@ -338,7 +344,7 @@ public sealed class LocalControlServerTests
             if (script.Contains("Stop-VM", StringComparison.Ordinal))
                 _state = "Off";
             return Task.FromResult(
-                $$"""{"Name":"DualDesk-Workspace","State":"{{_state}}","CpuUsagePercent":0,"MemoryAssignedBytes":0,"Status":"Operating normally"}""");
+                $$"""{"Name":"DualDesk-Workspace","State":"{{_state}}","CpuUsagePercent":0,"MemoryAssignedBytes":0,"Status":"Operating normally","GuestIpAddress":"192.168.1.40"}""");
         }
     }
 }

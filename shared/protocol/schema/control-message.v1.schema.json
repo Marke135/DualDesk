@@ -101,7 +101,7 @@
     },
     "rdpEndpoint": {
       "type": "object",
-      "required": ["host", "port", "certificateSha256"],
+      "required": ["host", "port"],
       "properties": {
         "host": { "type": "string", "minLength": 1, "maxLength": 253 },
         "port": { "type": "integer", "minimum": 1, "maximum": 65535 },

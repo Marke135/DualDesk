@@ -14,7 +14,10 @@ one-use code separately. The certificate and paired-device tokens are
 DPAPI-protected in `%LOCALAPPDATA%\DualDesk\control-state.dat`, so pairings
 survive restarts under the same Windows account. The application requires
 Windows administrator privileges and a working Hyper-V role. The dashboard
-shows paired device names and can revoke a lost device's token.
+shows paired device names and can revoke a lost device's token. It reads a
+guest IPv4 address from Hyper-V integration data when available; the client
+uses it to prefill the RDP form but still requires guest credentials and a
+reachable network path.
 
 The Windows CI workflow publishes a self-contained x64 executable and builds
 `DualDesk-Server-Setup-0.1.0-win-x64.exe` with Inno Setup. The installer

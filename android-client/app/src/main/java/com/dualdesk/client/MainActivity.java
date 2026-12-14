@@ -329,8 +329,29 @@ public final class MainActivity extends AppCompatActivity
 			{
 				JSONObject response = new PinnedControlClient(server.config)
 				                         .send(type, new JSONObject(), server.accessToken);
-				String state = response.getJSONObject("payload").optString("state", "unknown");
-				runOnUiThread(() -> statusView.setText(getString(R.string.workspace_state, state)));
+				JSONObject payload = response.getJSONObject("payload");
+				String state = payload.optString("state", "unknown");
+				JSONObject endpointJson = payload.optJSONObject("rdpEndpoint");
+				RdpEndpoint discoveredEndpoint = endpointJson == null
+				                                    ? null
+				                                    : RdpEndpoint.parse(
+				                                          endpointJson.getString("host"),
+				                                          String.valueOf(endpointJson.getInt("port")));
+				runOnUiThread(() -> {
+					if (discoveredEndpoint != null)
+					{
+						hostInput.setText(discoveredEndpoint.getHost());
+						portInput.setText(String.valueOf(discoveredEndpoint.getPort()));
+						statusView.setText(getString(
+						    R.string.workspace_state_with_endpoint,
+						    state,
+						    discoveredEndpoint.toString()));
+					}
+					else
+					{
+						statusView.setText(getString(R.string.workspace_state, state));
+					}
+				});
 			}
 			catch (Exception exception)
 			{

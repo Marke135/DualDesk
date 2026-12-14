@@ -88,8 +88,9 @@ the APK is signed with the CI debug key.
    the one-time pairing code shown separately in the Windows window. This
    pairs the Android device to the host control API; it does not contain RDP
    credentials and does not itself open an RDP session.
-5. Use the Android workspace controls to start/check/stop the VM. Enter the
-   guest's LAN IP and RDP port (normally 3389) in the client and connect.
+5. Use the Android workspace controls to start/check/stop the VM. When
+   Hyper-V reports a running guest IPv4 address, the client fills the RDP
+   address and standard port 3389 automatically; otherwise enter it manually.
    Enter the Windows guest credentials only in FreeRDP.
 
 The host control listener uses TCP 47821/TLS and the installer adds a local

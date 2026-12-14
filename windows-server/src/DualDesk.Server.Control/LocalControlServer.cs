@@ -515,8 +515,18 @@ public sealed class LocalControlServer : IAsyncDisposable
             VirtualMachineState.Off or VirtualMachineState.Saved => "stopped",
             _ => "error"
         };
+        var payload = new Dictionary<string, object> { ["state"] = state };
+        if (status.State == VirtualMachineState.Running &&
+            !string.IsNullOrWhiteSpace(status.GuestIpAddress))
+        {
+            payload["rdpEndpoint"] = new
+            {
+                host = status.GuestIpAddress,
+                port = 3389
+            };
+        }
         await WriteMessageAsync(context, StatusCodes.Status200OK,
-            new ControlMessage<object>(1, "workspace.state", requestId, new { state }))
+            new ControlMessage<object>(1, "workspace.state", requestId, payload))
             .ConfigureAwait(false);
     }
 

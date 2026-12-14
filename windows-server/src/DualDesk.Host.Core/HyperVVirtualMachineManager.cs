@@ -136,12 +136,20 @@ public sealed class HyperVVirtualMachineManager
             Import-Module Hyper-V -ErrorAction Stop
             {{operation}}
             $vm = Get-VM -Name '{{_vmName}}' -ErrorAction Stop
+            $guestIpAddress = Get-VMNetworkAdapter -VMName $vm.Name -ErrorAction SilentlyContinue |
+                ForEach-Object { $_.IPAddresses } |
+                Where-Object {
+                    $_ -match '^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$' -and
+                    $_ -notlike '169.254.*' -and $_ -notlike '127.*'
+                } |
+                Select-Object -First 1
             [pscustomobject]@{
                 Name = [string]$vm.Name
                 State = [string]$vm.State
                 CpuUsagePercent = [int]$vm.CPUUsage
                 MemoryAssignedBytes = [long]$vm.MemoryAssigned
                 Status = [string]$vm.Status
+                GuestIpAddress = [string]$guestIpAddress
             } | ConvertTo-Json -Compress
             """;
 
@@ -160,7 +168,8 @@ public sealed class HyperVVirtualMachineManager
             ParseState(result.State),
             result.CpuUsagePercent,
             result.MemoryAssignedBytes,
-            result.Status ?? string.Empty);
+            result.Status ?? string.Empty,
+            ParseGuestIpAddress(result.GuestIpAddress));
     }
 
     private static void ValidateProvisioningOptions(VirtualMachineProvisioningOptions options)
@@ -194,6 +203,14 @@ public sealed class HyperVVirtualMachineManager
 
     private static string PowerShellLiteral(string value) => value.Replace("'", "''");
 
+    private static string? ParseGuestIpAddress(string? address) =>
+        System.Net.IPAddress.TryParse(address, out var parsed) &&
+        parsed.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+        !System.Net.IPAddress.IsLoopback(parsed) &&
+        !parsed.ToString().StartsWith("169.254.", StringComparison.Ordinal)
+            ? parsed.ToString()
+            : null;
+
     private static VirtualMachineState ParseState(string? state) =>
         Enum.TryParse<VirtualMachineState>(state, ignoreCase: true, out var parsed)
             ? parsed
@@ -206,5 +223,6 @@ public sealed class HyperVVirtualMachineManager
         public int CpuUsagePercent { get; init; }
         public long MemoryAssignedBytes { get; init; }
         public string? Status { get; init; }
+        public string? GuestIpAddress { get; init; }
     }
 }

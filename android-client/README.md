@@ -22,6 +22,11 @@ pairing again. The scanned QR is not a credential; never add a pairing token
 or Windows password to it. The RDP guest address is still entered separately
 because automatic guest provisioning and RDP configuration have not been
 implemented.
+When Hyper-V reports a running guest IPv4 address, the Android workspace
+status action fills that address and port 3389 into the RDP form. It does not
+start the RDP session or provide credentials. Guest IP reporting depends on
+Hyper-V integration data, and a Default Switch/NAT address may not be
+reachable from the phone; use an external switch for direct LAN connectivity.
 
 Android SDK 36, build-tools 36.0.0, NDK, and CMake versions are pinned in
 `build.gradle` and `.github/workflows/android-client.yml`. Build and run the

@@ -5,4 +5,5 @@ public sealed record VirtualMachineStatus(
     VirtualMachineState State,
     int CpuUsagePercent,
     long MemoryAssignedBytes,
-    string Status);
+    string Status,
+    string? GuestIpAddress = null);

@@ -6,7 +6,7 @@ namespace DualDesk.Host.Core.Tests;
 public sealed class HyperVVirtualMachineManagerTests
 {
     private const string RunningVmJson =
-        """{"Name":"DualDesk-Workspace","State":"Running","CpuUsagePercent":12,"MemoryAssignedBytes":4294967296,"Status":"Operating normally"}""";
+        """{"Name":"DualDesk-Workspace","State":"Running","CpuUsagePercent":12,"MemoryAssignedBytes":4294967296,"Status":"Operating normally","GuestIpAddress":"192.168.1.24"}""";
 
     [Fact]
     public async Task GetStatusMapsHyperVStatus()
@@ -20,6 +20,8 @@ public sealed class HyperVVirtualMachineManagerTests
         Assert.Equal(VirtualMachineState.Running, status.State);
         Assert.Equal(12, status.CpuUsagePercent);
         Assert.Equal(4294967296, status.MemoryAssignedBytes);
+        Assert.Equal("192.168.1.24", status.GuestIpAddress);
+        Assert.Contains("Get-VMNetworkAdapter", runner.Script);
     }
 
     [Fact]
@@ -81,6 +83,22 @@ public sealed class HyperVVirtualMachineManagerTests
         var status = await manager.GetStatusAsync();
 
         Assert.Equal(VirtualMachineState.Unknown, status.State);
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("169.254.12.1")]
+    [InlineData("2001:db8::4")]
+    [InlineData("999.1.1.1")]
+    public async Task InvalidGuestAddressesAreNotExposedToClients(string guestAddress)
+    {
+        var runner = new FakeCommandRunner(
+            $$"""{"Name":"DualDesk-Workspace","State":"Running","CpuUsagePercent":0,"MemoryAssignedBytes":0,"Status":"OK","GuestIpAddress":"{{guestAddress}}"}""");
+        var manager = new HyperVVirtualMachineManager("DualDesk-Workspace", runner);
+
+        var status = await manager.GetStatusAsync();
+
+        Assert.Null(status.GuestIpAddress);
     }
 
     [Fact]

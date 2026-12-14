@@ -21,6 +21,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _stateText = "Unknown";
     private string _cpuText = "Unavailable";
     private string _memoryText = "Unavailable";
+    private string _guestIpText = "Not available";
     private string _hyperVStatus = "Not queried";
     private string _activityMessage = "The VM state has not been queried.";
     private string _errorMessage = string.Empty;
@@ -124,6 +125,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         get => _memoryText;
         private set => SetProperty(ref _memoryText, value);
+    }
+
+    public string GuestIpText
+    {
+        get => _guestIpText;
+        private set => SetProperty(ref _guestIpText, value);
     }
 
     public string HyperVStatus
@@ -363,6 +370,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         MemoryText = status.MemoryAssignedBytes > 0
             ? $"{status.MemoryAssignedBytes / OneGiB:F1} GiB"
             : "0 GiB";
+        GuestIpText = status.GuestIpAddress ?? "Not available";
         HyperVStatus = string.IsNullOrWhiteSpace(status.Status)
             ? "No Hyper-V status"
             : status.Status;

@@ -1,8 +1,8 @@
 # DualDesk control protocol (proposal)
 
 **Status:** the versioned schema covers server/workspace state, workspace
-lifecycle, device pairing/revocation, a certificate-pinned RDP endpoint, and
-errors. The Windows application now provides an HTTPS LAN control listener;
+lifecycle, device pairing/revocation, RDP endpoint metadata, and errors. The
+Windows application now provides an HTTPS LAN control listener;
 Android pairs by scanning a QR configuration and entering the one-time code
 shown on the server. Pairing has no secret in the QR.
 
@@ -52,8 +52,14 @@ malformed payloads fail explicitly; they must not be interpreted as a success.
 - `device.revoke`
 - `error`
 
-Workspace state may include `rdpEndpoint` with a SHA-256 certificate
-fingerprint. The fingerprint is public identity data, not a credential. Never
+Running workspace state may include the guest `rdpEndpoint` host and port,
+discovered from Hyper-V guest integration data. An optional SHA-256 RDP
+certificate fingerprint can be carried when available; the current server
+does not discover that fingerprint. Android uses a discovered endpoint to
+populate the connection form, but still requires the user to start the RDP
+session and enter guest credentials. A Default Switch/NAT guest address may
+not be reachable from the phone; an external Hyper-V switch is needed for
+direct LAN connectivity. The fingerprint is public identity data, not a credential. Never
 include Windows passwords or pairing secrets in messages, URLs, or QR codes.
 The QR contains only `dualdesk://pair?host=...&port=...&fingerprint=...&version=1`.
 It pins the HTTPS server certificate; it does not contain a pairing code,

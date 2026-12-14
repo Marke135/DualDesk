@@ -39,6 +39,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="CPU" Foreground="#9AA8B8" />
@@ -51,6 +52,10 @@
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="Status" Foreground="#9AA8B8" />
                             <TextBlock Text="{Binding HyperVStatus}" Foreground="#F1F5F9" FontSize="18" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="3">
+                            <TextBlock Text="Guest IPv4" Foreground="#9AA8B8" />
+                            <TextBlock Text="{Binding GuestIpText}" Foreground="#F1F5F9" FontSize="18" Margin="0,4,0,0" TextWrapping="Wrap" />
                         </StackPanel>
                     </Grid>
                 </Border>
