@@ -12,8 +12,10 @@ agent. It is not host desktop mirroring and does not assume GPU sharing. See
 The repository currently contains a WPF Windows Server, a Hyper-V
 lifecycle/provisioning core, a pinned-HTTPS LAN control API, and a native
 Android RDP client with QR pairing. Control API tests use real HTTPS and a
-fake Hyper-V command runner; the VM has not been exercised on physical
-Hyper-V. No end-to-end guest RDP session has been validated. Do not invent
+fake Hyper-V command runner; its control library is separate from the WPF
+shell and tests can run without a Windows desktop runtime. The VM has not been
+exercised on physical Hyper-V. No end-to-end guest RDP session has been
+validated. Do not invent
 completed capabilities, add nonfunctional UI controls, claim successful
 hardware tests, or generate release artifacts without a working build.
 

@@ -9,9 +9,12 @@ CPU/dynamic memory/a virtual disk, and set Secure Boot.
 start, restart, stop, ISO selection, and initial VM creation. It reads live
 Hyper-V CPU, memory, state, and status values; it contains no simulated server
 metrics. It starts an HTTPS control listener on port 47821, displays a QR
-containing the server address and ephemeral TLS fingerprint, and issues a
-one-use code separately. The application requires Windows administrator
-privileges and a working Hyper-V role.
+containing the server address and TLS certificate fingerprint, and issues a
+one-use code separately. The certificate and paired-device tokens are
+DPAPI-protected in `%LOCALAPPDATA%\DualDesk\control-state.dat`, so pairings
+survive restarts under the same Windows account. The application requires
+Windows administrator privileges and a working Hyper-V role. The dashboard
+shows paired device names and can revoke a lost device's token.
 
 The Windows CI workflow publishes a self-contained x64 executable and builds
 `DualDesk-Server-Setup-0.1.0-win-x64.exe` with Inno Setup. The installer
@@ -23,6 +26,10 @@ Download it from the `DualDesk-Server-Windows-Installer` artifact attached to a
 successful `Windows host core tests` workflow run. During setup, Windows may
 request administrator approval; the installed app also starts elevated because
 Hyper-V lifecycle commands require it.
+
+The control API and persistence library are separated from WPF so HTTPS and
+pairing behavior can be integration-tested without Hyper-V or a Windows
+desktop runtime. Windows CI additionally exercises the actual DPAPI provider.
 
 The intended implementation has two separate responsibilities:
 
@@ -54,3 +61,6 @@ dotnet build src/DualDesk.Server/DualDesk.Server.csproj --configuration Release
 The unit tests use a fake command runner. They do not prove that Hyper-V is
 installed, that a VM exists, or that its lifecycle commands work on a Windows
 host. The concrete PowerShell runner is Windows-only.
+If the DPAPI state file is lost or unreadable, the server refuses to start its
+control listener rather than silently invalidating device trust. Removing it
+requires pairing all Android devices again.

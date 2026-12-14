@@ -112,6 +112,26 @@
                     </Grid>
                 </Border>
 
+                <Border Background="#151D28" CornerRadius="10" Padding="18" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Paired devices" Foreground="#F1F5F9" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Revoke a lost device to block its future control requests." Foreground="#9AA8B8" TextWrapping="Wrap" Margin="0,6,0,10" />
+                        <ListBox ItemsSource="{Binding PairedDevices}"
+                                 SelectedItem="{Binding SelectedPairedDevice, Mode=TwoWay}"
+                                 DisplayMemberPath="DisplayName"
+                                 Height="88"
+                                 Background="#0C1118"
+                                 Foreground="#F1F5F9"
+                                 BorderBrush="#2A394B" />
+                        <Button Content="Revoke selected device"
+                                Command="{Binding RevokeDeviceCommand}"
+                                Style="{StaticResource SecondaryButton}"
+                                HorizontalAlignment="Left"
+                                Padding="12,0"
+                                Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
                 <Border Background="#151D28" CornerRadius="10" Padding="18">
                     <StackPanel>
                         <TextBlock Text="Server activity" Foreground="#F1F5F9" FontSize="18" FontWeight="SemiBold" />

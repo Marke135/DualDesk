@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
@@ -31,14 +32,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private ImageSource? _pairingQrCode;
     private int _processorCount = 4;
     private int _startupMemoryGiB = 4;
+    private PairedDeviceInfo? _selectedPairedDevice;
 
     public MainViewModel(HyperVVirtualMachineManager manager)
     {
         _manager = manager;
         _controlServer = new LocalControlServer(manager);
         _controlServer.PairingCodeConsumed += () =>
-            System.Windows.Application.Current.Dispatcher.Invoke(
-                () => PairingCodeText = "Paired — renew to add another device");
+            System.Windows.Application.Current.Dispatcher.BeginInvoke(
+                new Action(() => PairingCodeText = "Paired — renew to add another device"));
+        _controlServer.PairedDevicesChanged += () =>
+            System.Windows.Application.Current.Dispatcher.BeginInvoke(
+                new Action(RefreshPairedDevices));
         RefreshCommand = new RelayCommand(RefreshAsync);
         StartCommand = new RelayCommand(StartAsync, () => !_isBusy);
         RestartCommand = new RelayCommand(RestartAsync, () => !_isBusy);
@@ -46,6 +51,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
         CreateCommand = new RelayCommand(CreateAsync, () => !_isBusy);
         BrowseIsoCommand = new RelayCommand(BrowseIsoAsync);
         RenewPairingCommand = new RelayCommand(RenewPairingCode);
+        RevokeDeviceCommand = new RelayCommand(RevokeSelectedDeviceAsync,
+            () => !_isBusy && SelectedPairedDevice is not null);
+    }
+
+    public PairedDeviceInfo? SelectedPairedDevice
+    {
+        get => _selectedPairedDevice;
+        set
+        {
+            SetProperty(ref _selectedPairedDevice, value);
+            if (RevokeDeviceCommand is RelayCommand revoke)
+                revoke.RaiseCanExecuteChanged();
+        }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -57,6 +75,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand CreateCommand { get; }
     public ICommand BrowseIsoCommand { get; }
     public ICommand RenewPairingCommand { get; }
+    public ICommand RevokeDeviceCommand { get; }
+    public ObservableCollection<PairedDeviceInfo> PairedDevices { get; } = [];
 
     public ImageSource? PairingQrCode
     {
@@ -157,6 +177,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             PairingCodeText = FormatPairingCode(_controlServer.PairingCode);
             ControlEndpoint = _controlServer.PairingUri;
             ControlServerStatus = "HTTPS control listener is running";
+            RefreshPairedDevices();
             await RefreshAsync();
         }
         catch (Exception exception)
@@ -180,6 +201,32 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (dialog.ShowDialog() == true)
             WindowsIsoPath = dialog.FileName;
         return Task.CompletedTask;
+    }
+
+    private async Task RevokeSelectedDeviceAsync()
+    {
+        var selectedDevice = SelectedPairedDevice;
+        if (selectedDevice is null)
+            return;
+
+        await RunOperationAsync(
+            $"Revoking {selectedDevice.DeviceName}.",
+            () =>
+            {
+                _controlServer.RevokePairedDevice(selectedDevice.DeviceId);
+                RefreshPairedDevices();
+                return Task.CompletedTask;
+            });
+    }
+
+    private void RefreshPairedDevices()
+    {
+        var selectedDeviceId = SelectedPairedDevice?.DeviceId;
+        PairedDevices.Clear();
+        foreach (var device in _controlServer.GetPairedDevices())
+            PairedDevices.Add(device);
+        SelectedPairedDevice = PairedDevices.FirstOrDefault(
+            device => device.DeviceId == selectedDeviceId) ?? PairedDevices.FirstOrDefault();
     }
 
     private Task RenewPairingCode()
@@ -333,6 +380,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             stop.RaiseCanExecuteChanged();
         if (CreateCommand is RelayCommand create)
             create.RaiseCanExecuteChanged();
+        if (RevokeDeviceCommand is RelayCommand revoke)
+            revoke.RaiseCanExecuteChanged();
     }
 
     private void SetProperty<T>(ref T field, T value, [CallerMemberName] string? name = null)

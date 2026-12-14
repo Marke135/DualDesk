@@ -13,8 +13,9 @@ Run its shape tests with `cd shared/protocol && npm ci && npm test`.
 
 - **DualDesk control plane:** local-network HTTPS JSON protocol for server/VM
   status, workspace lifecycle, and device pairing/revocation. It uses a pinned
-  ephemeral TLS certificate and bearer tokens issued after one-time-code
-  pairing; the QR carries no secret.
+  TLS certificate and bearer tokens issued after one-time-code pairing; the
+  QR carries no secret. Windows stores the certificate and token table using
+  current-user DPAPI encryption.
 - **Interactive session:** Windows RDP over TLS with Network Level
   Authentication. FreeRDP on Android is the selected native client engine.
   Windows credentials are separate from device pairing.
@@ -55,13 +56,14 @@ Workspace state may include `rdpEndpoint` with a SHA-256 certificate
 fingerprint. The fingerprint is public identity data, not a credential. Never
 include Windows passwords or pairing secrets in messages, URLs, or QR codes.
 The QR contains only `dualdesk://pair?host=...&port=...&fingerprint=...&version=1`.
-It pins the ephemeral HTTPS server certificate; it does not contain a pairing
-code, access token, or Windows credential. The user enters the short-lived
+It pins the HTTPS server certificate; it does not contain a pairing code,
+access token, or Windows credential. The user enters the short-lived
 one-time code displayed by the Windows app. On success, the server returns a
 random device token over pinned TLS. Android stores that token encrypted with
-an Android Keystore AES key. Host tokens are currently held in process memory,
-so restarting the server requires pairing again; persistent DPAPI storage is
-not yet implemented.
+an Android Keystore AES key. Windows persists the TLS private key and paired
+tokens in a DPAPI-protected file for the current Windows user, allowing
+pairings to survive app restarts. If that file is deleted or becomes
+unreadable, devices must pair again.
 
 The host listener is local-network control only, protected by HTTPS certificate
 pinning, a one-use pairing code (five-minute lifetime, five failed attempts),
@@ -91,8 +93,8 @@ tests against the guest Windows shell and real applications.
 - Bump the major version for incompatible envelope or control changes.
 - Add fields compatibly and define behavior for absent fields before shipping.
 - Pairing codes are short-lived and one-use; access tokens are random and
-  bound to an approved device. Tokens are currently held in host memory only;
-  persistent host token storage must use DPAPI.
+  bound to an approved device. Host tokens and the TLS private key are
+  protected using Windows current-user DPAPI.
 - Device revocation terminates active sessions and invalidates credentials.
 - Do not log pairing tokens, private keys, or raw user text.
 - Implement bounded message sizes, rate limits, and input validation.

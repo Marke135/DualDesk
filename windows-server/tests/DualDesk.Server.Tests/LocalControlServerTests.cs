@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Net.Sockets;
+using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 using DualDesk.Host.Core;
@@ -15,10 +16,13 @@ public sealed class LocalControlServerTests
     [Fact]
     public async Task PairsWithOneTimeCodeAndControlsOnlyTheConfiguredVm()
     {
+        using var stateFile = new TemporaryStateFile();
         var port = GetFreePort();
         var commandRunner = new FakeCommandRunner();
         var manager = new HyperVVirtualMachineManager("DualDesk-Workspace", commandRunner);
-        await using var controlServer = new LocalControlServer(manager, port, IPAddress.Loopback);
+        await using var controlServer = new LocalControlServer(
+            manager, port, IPAddress.Loopback, stateFile.Path,
+            TestControlStateProtector.Instance);
         await controlServer.StartAsync();
         using var client = CreatePinnedClient(controlServer);
 
@@ -38,6 +42,7 @@ public sealed class LocalControlServerTests
         var token = pairedPayload.GetProperty("accessToken").GetString();
         Assert.NotNull(token);
         Assert.Equal(string.Empty, controlServer.PairingCode);
+        Assert.Contains(controlServer.GetPairedDevices(), device => device.DeviceId == deviceId);
 
         using var unauthorized = await PostAsync(
             client, "workspace.status", new { }, Guid.NewGuid());
@@ -66,16 +71,20 @@ public sealed class LocalControlServerTests
         using var rejectedAfterRevocation = await PostAsync(
             client, "workspace.status", new { }, Guid.NewGuid());
         Assert.Equal(HttpStatusCode.Unauthorized, rejectedAfterRevocation.StatusCode);
+        Assert.Empty(controlServer.GetPairedDevices());
     }
 
     [Fact]
     public async Task PairingCodeIsSingleUseAndRateLimitedByAttemptCount()
     {
+        using var stateFile = new TemporaryStateFile();
         var port = GetFreePort();
         await using var controlServer = new LocalControlServer(
             new HyperVVirtualMachineManager("DualDesk-Workspace", new FakeCommandRunner()),
             port,
-            IPAddress.Loopback);
+            IPAddress.Loopback,
+            stateFile.Path,
+            TestControlStateProtector.Instance);
         await controlServer.StartAsync();
         using var client = CreatePinnedClient(controlServer);
         var pairingCode = controlServer.PairingCode;
@@ -109,11 +118,14 @@ public sealed class LocalControlServerTests
     [Fact]
     public async Task RejectsTlsCertificateThatDoesNotMatchTheQrFingerprint()
     {
+        using var stateFile = new TemporaryStateFile();
         var port = GetFreePort();
         await using var controlServer = new LocalControlServer(
             new HyperVVirtualMachineManager("DualDesk-Workspace", new FakeCommandRunner()),
             port,
-            IPAddress.Loopback);
+            IPAddress.Loopback,
+            stateFile.Path,
+            TestControlStateProtector.Instance);
         await controlServer.StartAsync();
         var incorrectFingerprint = new string(
             controlServer.CertificateFingerprint[0] == '0' ? '1' : '0', 64);
@@ -123,6 +135,96 @@ public sealed class LocalControlServerTests
             PostAsync(client, "device.pair",
                 new { code = controlServer.PairingCode, deviceName = "Test Android" },
                 Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task PreservesCertificateAndPairedDeviceAcrossServerRestart()
+    {
+        using var stateFile = new TemporaryStateFile();
+        var stateProtector = GetPersistenceTestProtector();
+        string fingerprint;
+        string token;
+        var pairedDeviceId = Guid.Empty;
+        var firstPort = GetFreePort();
+        await using (var firstServer = new LocalControlServer(
+                         new HyperVVirtualMachineManager(
+                             "DualDesk-Workspace", new FakeCommandRunner()),
+                         firstPort,
+                         IPAddress.Loopback,
+                         stateFile.Path,
+                         stateProtector))
+        {
+            await firstServer.StartAsync();
+            fingerprint = firstServer.CertificateFingerprint;
+            using var client = CreatePinnedClient(firstServer);
+            using var response = await PostAsync(client, "device.pair",
+                new { code = firstServer.PairingCode, deviceName = "Test Android" },
+                Guid.NewGuid());
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var payload = body.RootElement.GetProperty("payload");
+            pairedDeviceId = payload.GetProperty("deviceId").GetGuid();
+            token = payload.GetProperty("accessToken").GetString()!;
+            var storedBytes = await File.ReadAllBytesAsync(stateFile.Path);
+            Assert.DoesNotContain(token, System.Text.Encoding.UTF8.GetString(storedBytes));
+            Assert.DoesNotContain(fingerprint, System.Text.Encoding.UTF8.GetString(storedBytes));
+        }
+
+        var secondPort = GetFreePort();
+        await using var restartedServer = new LocalControlServer(
+            new HyperVVirtualMachineManager("DualDesk-Workspace", new FakeCommandRunner()),
+            secondPort,
+            IPAddress.Loopback,
+            stateFile.Path,
+            stateProtector);
+        await restartedServer.StartAsync();
+
+        Assert.Equal(fingerprint, restartedServer.CertificateFingerprint);
+        using var restartedClient = CreatePinnedClient(restartedServer);
+        restartedClient.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        using var status = await PostAsync(
+            restartedClient, "workspace.status", new { }, Guid.NewGuid());
+        using var statusBody = JsonDocument.Parse(await status.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, status.StatusCode);
+        Assert.Equal("stopped", statusBody.RootElement.GetProperty("payload")
+            .GetProperty("state").GetString());
+        Assert.Contains(restartedServer.GetPairedDevices(),
+            device => device.DeviceId == pairedDeviceId);
+        restartedServer.RevokePairedDevice(pairedDeviceId);
+        Assert.Empty(restartedServer.GetPairedDevices());
+        using var rejectedAfterHostRevocation = await PostAsync(
+            restartedClient, "workspace.status", new { }, Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.Unauthorized, rejectedAfterHostRevocation.StatusCode);
+        Assert.NotEqual(Guid.Empty, pairedDeviceId);
+    }
+
+    [Fact]
+    public async Task RejectsTamperedPersistentStateInsteadOfSilentlyReplacingIt()
+    {
+        using var stateFile = new TemporaryStateFile();
+        var stateProtector = GetPersistenceTestProtector();
+        await using (var server = new LocalControlServer(
+                         new HyperVVirtualMachineManager(
+                             "DualDesk-Workspace", new FakeCommandRunner()),
+                         GetFreePort(),
+                         IPAddress.Loopback,
+                         stateFile.Path,
+                         stateProtector))
+        {
+            await server.StartAsync();
+        }
+
+        var tamperedState = await File.ReadAllBytesAsync(stateFile.Path);
+        tamperedState[^1] ^= 0x80;
+        await File.WriteAllBytesAsync(stateFile.Path, tamperedState);
+
+        await using var restartedServer = new LocalControlServer(
+            new HyperVVirtualMachineManager("DualDesk-Workspace", new FakeCommandRunner()),
+            GetFreePort(),
+            IPAddress.Loopback,
+            stateFile.Path,
+            stateProtector);
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => restartedServer.StartAsync());
     }
 
     private static HttpClient CreatePinnedClient(
@@ -169,6 +271,57 @@ public sealed class LocalControlServerTests
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private static IControlStateProtector? GetPersistenceTestProtector() =>
+        OperatingSystem.IsWindows() ? null : TestControlStateProtector.Instance;
+
+    private sealed class TemporaryStateFile : IDisposable
+    {
+        private readonly string _directory = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(), "DualDesk.Tests", Guid.NewGuid().ToString("N"));
+
+        public string Path => System.IO.Path.Combine(_directory, "control-state.dat");
+
+        public void Dispose()
+        {
+            if (Directory.Exists(_directory))
+                Directory.Delete(_directory, recursive: true);
+        }
+    }
+
+    private sealed class TestControlStateProtector : IControlStateProtector
+    {
+        private static readonly byte[] Key =
+            SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("DualDesk integration test key"));
+
+        public static TestControlStateProtector Instance { get; } = new();
+
+        public byte[] Protect(byte[] clearBytes)
+        {
+            var nonce = RandomNumberGenerator.GetBytes(12);
+            var ciphertext = new byte[clearBytes.Length];
+            var tag = new byte[16];
+            using (var cipher = new AesGcm(Key, tag.Length))
+                cipher.Encrypt(nonce, clearBytes, ciphertext, tag);
+            return [.. nonce, .. tag, .. ciphertext];
+        }
+
+        public byte[] Unprotect(byte[] protectedBytes)
+        {
+            if (protectedBytes.Length < 28)
+                throw new CryptographicException("The saved test state is truncated.");
+            var clearBytes = new byte[protectedBytes.Length - 28];
+            using (var cipher = new AesGcm(Key, 16))
+            {
+                cipher.Decrypt(
+                    protectedBytes.AsSpan(0, 12),
+                    protectedBytes.AsSpan(28),
+                    protectedBytes.AsSpan(12, 16),
+                    clearBytes);
+            }
+            return clearBytes;
+        }
     }
 
     private sealed class FakeCommandRunner : IHyperVCommandRunner

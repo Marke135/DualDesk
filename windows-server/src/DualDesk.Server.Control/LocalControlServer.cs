@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -33,8 +34,11 @@ public sealed class LocalControlServer : IAsyncDisposable
     private readonly HyperVVirtualMachineManager _vmManager;
     private readonly IPAddress? _configuredHostAddress;
     private readonly int _configuredPort;
-    private readonly ConcurrentDictionary<string, PairedDevice> _devices = new(StringComparer.Ordinal);
+    private readonly ProtectedControlStateStore _stateStore;
+    private readonly ConcurrentDictionary<string, PairedDeviceCredential> _devices =
+        new(StringComparer.Ordinal);
     private readonly object _pairingLock = new();
+    private readonly object _stateLock = new();
     private WebApplication? _application;
     private X509Certificate2? _certificate;
     private string? _pairingCode;
@@ -45,12 +49,29 @@ public sealed class LocalControlServer : IAsyncDisposable
         HyperVVirtualMachineManager vmManager,
         int port = DefaultPort,
         IPAddress? hostAddress = null)
+        : this(vmManager, port, hostAddress, null, new CurrentUserDpapiProtector())
+    {
+    }
+
+    internal LocalControlServer(
+        HyperVVirtualMachineManager vmManager,
+        int port,
+        IPAddress? hostAddress,
+        string? stateFilePath,
+        IControlStateProtector? stateProtector)
     {
         _vmManager = vmManager ?? throw new ArgumentNullException(nameof(vmManager));
         if (port is < 1 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(port));
         _configuredPort = port;
         _configuredHostAddress = hostAddress;
+        var defaultStatePath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "DualDesk",
+            "control-state.dat");
+        _stateStore = new ProtectedControlStateStore(
+            stateFilePath ?? defaultStatePath,
+            stateProtector ?? new CurrentUserDpapiProtector());
     }
 
     public int Port { get; private set; } = DefaultPort;
@@ -58,6 +79,34 @@ public sealed class LocalControlServer : IAsyncDisposable
     public string PairingUri { get; private set; } = string.Empty;
     public string CertificateFingerprint { get; private set; } = string.Empty;
     public event Action? PairingCodeConsumed;
+    public event Action? PairedDevicesChanged;
+
+    public IReadOnlyList<PairedDeviceInfo> GetPairedDevices() =>
+        _devices.Values
+            .Select(device => new PairedDeviceInfo(device.DeviceId, device.DeviceName))
+            .OrderBy(device => device.DeviceName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(device => device.DeviceId)
+            .ToArray();
+
+    public void RevokePairedDevice(Guid deviceId)
+    {
+        lock (_stateLock)
+        {
+            var entry = _devices.FirstOrDefault(pair => pair.Value.DeviceId == deviceId);
+            if (entry.Key is null || !_devices.TryRemove(entry.Key, out var removedDevice))
+                throw new KeyNotFoundException("The selected device is no longer paired.");
+
+            try
+            {
+                PersistState();
+            }
+            catch
+            {
+                _devices.TryAdd(entry.Key, removedDevice);
+                throw;
+            }
+        }
+    }
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
@@ -66,7 +115,26 @@ public sealed class LocalControlServer : IAsyncDisposable
 
         var hostAddress = _configuredHostAddress ?? GetLanAddress();
         Port = _configuredPort;
-        var certificate = CreateCertificate(hostAddress);
+        _devices.Clear();
+        var savedState = _stateStore.Load();
+        var certificate = savedState?.Certificate ?? CreateCertificate(hostAddress);
+        if (savedState is null)
+        {
+            try
+            {
+                _stateStore.Save(certificate, Array.Empty<PairedDeviceCredential>());
+            }
+            catch
+            {
+                certificate.Dispose();
+                throw;
+            }
+        }
+        else
+        {
+            foreach (var device in savedState.Devices)
+                _devices.TryAdd(device.Token, device);
+        }
         _certificate = certificate;
         CertificateFingerprint = Convert.ToHexString(
             certificate.GetCertHash(HashAlgorithmName.SHA256));
@@ -76,7 +144,7 @@ public sealed class LocalControlServer : IAsyncDisposable
         builder.WebHost.ConfigureKestrel(options =>
         {
             options.Limits.MaxRequestBodySize = 8192;
-            options.ListenAnyIP(_configuredPort, listen => listen.UseHttps(certificate));
+            options.Listen(hostAddress, _configuredPort, listen => listen.UseHttps(certificate));
         });
         builder.Services.AddRateLimiter(options =>
         {
@@ -230,7 +298,8 @@ public sealed class LocalControlServer : IAsyncDisposable
                     await WriteWorkspaceStateAsync(context, message.RequestId, stopped).ConfigureAwait(false);
                     break;
                 case "device.revoke":
-                    await RevokeDeviceAsync(context, message.RequestId, deviceId, token, message.Payload)
+                    await RevokeDeviceAsync(
+                            context, message.RequestId, deviceId, token, message.Payload, logger)
                         .ConfigureAwait(false);
                     break;
                 default:
@@ -296,7 +365,7 @@ public sealed class LocalControlServer : IAsyncDisposable
                 deviceId = Guid.NewGuid();
                 token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
                     .TrimEnd('=').Replace('+', '-').Replace('/', '_');
-                _devices[token] = new PairedDevice(deviceId, deviceName);
+                _devices[token] = new PairedDeviceCredential(token, deviceId, deviceName);
             }
         }
 
@@ -306,6 +375,17 @@ public sealed class LocalControlServer : IAsyncDisposable
                 "pairing_rejected", "The pairing code is invalid, expired, or locked. Renew it on the server.")
                 .ConfigureAwait(false);
             return;
+        }
+
+        try
+        {
+            lock (_stateLock)
+                PersistState();
+        }
+        catch
+        {
+            _devices.TryRemove(token, out _);
+            throw;
         }
 
         await WriteMessageAsync(context, StatusCodes.Status200OK,
@@ -319,6 +399,7 @@ public sealed class LocalControlServer : IAsyncDisposable
         {
             logger.LogWarning(exception, "Could not notify the Windows UI that pairing completed.");
         }
+        NotifyPairedDevicesChanged(logger);
     }
 
     private async Task RevokeDeviceAsync(
@@ -326,7 +407,8 @@ public sealed class LocalControlServer : IAsyncDisposable
         Guid requestId,
         Guid authenticatedDeviceId,
         string token,
-        JsonElement payload)
+        JsonElement payload,
+        ILogger logger)
     {
         if (!payload.TryGetProperty("deviceId", out var idElement) ||
             !Guid.TryParse(idElement.GetString(), out var requestedDeviceId) ||
@@ -337,10 +419,37 @@ public sealed class LocalControlServer : IAsyncDisposable
             return;
         }
 
-        _devices.TryRemove(token, out _);
+        lock (_stateLock)
+        {
+            if (_devices.TryRemove(token, out var removedDevice))
+            {
+                try
+                {
+                    PersistState();
+                }
+                catch
+                {
+                    _devices.TryAdd(token, removedDevice);
+                    throw;
+                }
+            }
+        }
         await WriteMessageAsync(context, StatusCodes.Status200OK,
             new ControlMessage<object>(1, "device.revoke", requestId,
                 new { deviceId = authenticatedDeviceId })).ConfigureAwait(false);
+        NotifyPairedDevicesChanged(logger);
+    }
+
+    private void NotifyPairedDevicesChanged(ILogger logger)
+    {
+        try
+        {
+            PairedDevicesChanged?.Invoke();
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Could not notify the Windows UI that the paired-device list changed.");
+        }
     }
 
     private bool TryGetDevice(HttpContext context, out Guid deviceId, out string token)
@@ -355,6 +464,13 @@ public sealed class LocalControlServer : IAsyncDisposable
             return false;
         deviceId = device.DeviceId;
         return true;
+    }
+
+    private void PersistState()
+    {
+        var certificate = _certificate
+            ?? throw new InvalidOperationException("The secure control certificate is unavailable.");
+        _stateStore.Save(certificate, _devices.Values.ToArray());
     }
 
     private static bool TryReadPairPayload(JsonElement payload, out string code, out string deviceName)
@@ -465,5 +581,4 @@ public sealed class LocalControlServer : IAsyncDisposable
     }
 
     private sealed record ControlMessage<T>(int Version, string Type, Guid RequestId, T Payload);
-    private sealed record PairedDevice(Guid DeviceId, string DeviceName);
 }

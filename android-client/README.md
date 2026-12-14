@@ -16,12 +16,12 @@ DualDesk Mouse Mode, RDPEI multi-touch implementation, or Windows Touch
 Keyboard validation; do not describe the existing gestures as true Windows
 touch input.
 
-The control token is held only in server process memory, and the TLS
-certificate is regenerated on each server launch. A server restart therefore
-requires rescanning the new QR and pairing again. The scanned QR is not a
-credential; never add a pairing token or Windows password to it. The RDP guest
-address is still entered separately because automatic guest provisioning and
-RDP configuration have not been implemented.
+The server stores its TLS private key and paired tokens in a DPAPI-protected
+file for the current Windows user, so restarting the app does not require
+pairing again. The scanned QR is not a credential; never add a pairing token
+or Windows password to it. The RDP guest address is still entered separately
+because automatic guest provisioning and RDP configuration have not been
+implemented.
 
 Android SDK 36, build-tools 36.0.0, NDK, and CMake versions are pinned in
 `build.gradle` and `.github/workflows/android-client.yml`. Build and run the

@@ -8,7 +8,9 @@ workspace hosted in a VM and accessed from a native Android client.
 **WPF Windows Server, a Hyper-V VM lifecycle/provisioning core, an HTTPS LAN
 pairing/control API, and a native Android RDP client.** The server presents a
 certificate-pinned QR and one-use pairing code; Android stores its paired
-token in Android Keystore and can query/start/stop the workspace. The Android
+token in Android Keystore and can query/start/stop the workspace. The Windows
+dashboard lists paired devices and can revoke them; certificate and token
+state survives restarts through current-user DPAPI encryption. The Android
 client can open an RDP session to a manually entered guest endpoint and save
 addresses locally without credentials. CI builds a Windows installer and an
 installable Android debug APK. These builds do not prove Hyper-V VM creation
@@ -57,7 +59,9 @@ and [protocol notes](docs/protocol.md) for the reasoning and known limits.
 The host control-message schema can be tested with
 `cd shared/protocol && npm ci && npm test`. Windows CI also exercises the
 HTTPS control listener, pairing, token-authenticated workspace commands, and
-revocation using a fake VM command runner.
+revocation using a fake VM command runner. The HTTPS tests run on .NET without
+WPF; their state protector is an AES-GCM test double except on Windows, where
+the restart test exercises DPAPI.
 The RDP data path uses the RDP protocol, not these JSON control messages.
 The Hyper-V lifecycle core unit tests can be run with
 `dotnet test windows-server/tests/DualDesk.Host.Core.Tests/DualDesk.Host.Core.Tests.csproj`;
@@ -90,8 +94,11 @@ the APK is signed with the CI debug key.
 
 The host control listener uses TCP 47821/TLS and the installer adds a local
 subnet-only Windows Firewall rule. The guest RDP firewall rule is separate.
-The host TLS certificate and pairing token table are currently ephemeral;
-after restarting the Windows app, scan its new QR and pair again.
+The host TLS certificate and paired-device tokens are DPAPI-encrypted in the
+current Windows user's local application data and survive app restarts. Keep
+running DualDesk Server as the same Windows account. Removing its protected
+state file invalidates existing pairings; clients must then scan the new QR
+and pair again.
 
 ## Prerequisites and validation
 
