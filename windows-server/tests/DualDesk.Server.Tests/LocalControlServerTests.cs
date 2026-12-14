@@ -56,6 +56,10 @@ public sealed class LocalControlServerTests
             .GetProperty("state").GetString());
         Assert.Contains("Start-VM -Name 'DualDesk-Workspace'", commandRunner.LastScript);
 
+        using var forbiddenRevocation = await PostAsync(client, "device.revoke",
+            new { deviceId = Guid.NewGuid() }, Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenRevocation.StatusCode);
+
         using var revoked = await PostAsync(client, "device.revoke",
             new { deviceId }, Guid.NewGuid());
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
@@ -76,14 +80,23 @@ public sealed class LocalControlServerTests
         using var client = CreatePinnedClient(controlServer);
         var pairingCode = controlServer.PairingCode;
 
-        using var invalid = await PostAsync(client, "device.pair",
-            new
-            {
-                code = pairingCode == "000000" ? "111111" : "000000",
-                deviceName = "Test Android"
-            }, Guid.NewGuid());
-        Assert.Equal(HttpStatusCode.Unauthorized, invalid.StatusCode);
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            using var invalid = await PostAsync(client, "device.pair",
+                new
+                {
+                    code = pairingCode == "000000" ? "111111" : "000000",
+                    deviceName = "Test Android"
+                }, Guid.NewGuid());
+            Assert.Equal(HttpStatusCode.Unauthorized, invalid.StatusCode);
+        }
 
+        using var locked = await PostAsync(client, "device.pair",
+            new { code = pairingCode, deviceName = "Test Android" }, Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.Unauthorized, locked.StatusCode);
+
+        controlServer.RenewPairingCode();
+        pairingCode = controlServer.PairingCode;
         using var valid = await PostAsync(client, "device.pair",
             new { code = pairingCode, deviceName = "Test Android" }, Guid.NewGuid());
         Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
