@@ -36,11 +36,17 @@ public final class MainActivity extends AppCompatActivity
 {
 	private static final String PREFERENCES_NAME = "dualdesk_client";
 	private static final String SAVED_ENDPOINTS_KEY = "saved_rdp_endpoints";
+	private static final String DISPLAY_PROFILE_KEY = "rdp_display_profile";
+	private static final String DISPLAY_WIDTH_KEY = "rdp_display_width";
+	private static final String DISPLAY_HEIGHT_KEY = "rdp_display_height";
 
 	private EditText hostInput;
 	private EditText portInput;
+	private EditText displayWidthInput;
+	private EditText displayHeightInput;
 	private TextView statusView;
 	private Spinner savedEndpointsSpinner;
+	private Spinner displayProfileSpinner;
 	private ArrayAdapter<RdpEndpoint> savedEndpointsAdapter;
 	private TextView pairedServerView;
 	private PairingStore pairingStore;
@@ -70,6 +76,8 @@ public final class MainActivity extends AppCompatActivity
 
 		hostInput = findViewById(R.id.host_input);
 		portInput = findViewById(R.id.port_input);
+		displayWidthInput = findViewById(R.id.display_width_input);
+		displayHeightInput = findViewById(R.id.display_height_input);
 		statusView = findViewById(R.id.status_text);
 		pairedServerView = findViewById(R.id.paired_server_text);
 		pairingStore = new PairingStore(this);
@@ -87,6 +95,46 @@ public final class MainActivity extends AppCompatActivity
 		        R.layout.saved_endpoint_spinner_item, new ArrayList<>());
 		savedEndpointsAdapter.setDropDownViewResource(R.layout.saved_endpoint_dropdown_item);
 		savedEndpointsSpinner.setAdapter(savedEndpointsAdapter);
+		displayProfileSpinner = findViewById(R.id.display_profile_spinner);
+		ArrayAdapter<CharSequence> displayProfileAdapter = ArrayAdapter.createFromResource(
+		    this, R.array.display_profiles, R.layout.saved_endpoint_spinner_item);
+		displayProfileAdapter.setDropDownViewResource(R.layout.saved_endpoint_dropdown_item);
+		displayProfileSpinner.setAdapter(displayProfileAdapter);
+		SharedPreferences preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE);
+		displayWidthInput.setText(preferences.getString(DISPLAY_WIDTH_KEY, "1920"));
+		displayHeightInput.setText(preferences.getString(DISPLAY_HEIGHT_KEY, "1080"));
+		String displayProfile = preferences.getString(DISPLAY_PROFILE_KEY, RdpDisplayProfile.AUTOMATIC);
+		int displayProfileIndex = 0;
+		String[] displayProfileValues = getResources().getStringArray(R.array.display_profile_values);
+		for (int i = 0; i < displayProfileValues.length; i++)
+		{
+			if (displayProfile.equals(displayProfileValues[i]))
+			{
+				displayProfileIndex = i;
+				break;
+			}
+		}
+		displayProfileSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener()
+		{
+			@Override
+			public void onItemSelected(AdapterView<?> parent, View view, int position, long id)
+			{
+				findViewById(R.id.custom_display_size).setVisibility(
+				    RdpDisplayProfile.CUSTOM.equals(displayProfileValues[position])
+				        ? View.VISIBLE
+				        : View.GONE);
+			}
+
+			@Override
+			public void onNothingSelected(AdapterView<?> parent)
+			{
+			}
+		});
+		displayProfileSpinner.setSelection(displayProfileIndex);
+		findViewById(R.id.custom_display_size).setVisibility(
+		    RdpDisplayProfile.CUSTOM.equals(displayProfileValues[displayProfileIndex])
+		        ? View.VISIBLE
+		        : View.GONE);
 		savedEndpointsSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener()
 		{
 			@Override
@@ -237,15 +285,40 @@ public final class MainActivity extends AppCompatActivity
 
 	private void openSession(RdpEndpoint endpoint)
 	{
-		Uri sessionUri = new Uri.Builder()
-		                     .scheme("freerdp")
-		                     .encodedAuthority(endpoint.getHost() + ":" + endpoint.getPort())
-		                     .appendPath("connect")
-		                     .appendQueryParameter("sec", "nla")
-		                     .build();
+		String profile = displayProfileSpinner.getSelectedItemPosition() >= 0
+		                     ? getResources().getStringArray(R.array.display_profile_values)
+		                           [displayProfileSpinner.getSelectedItemPosition()]
+		                     : RdpDisplayProfile.AUTOMATIC;
+		final String displaySize;
+		try
+		{
+			displaySize = RdpDisplayProfile.toFreeRdpSize(
+			    profile, displayWidthInput.getText().toString(),
+			    displayHeightInput.getText().toString());
+		}
+		catch (IllegalArgumentException exception)
+		{
+			statusView.setText(exception.getMessage());
+			return;
+		}
+
+		getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+		    .edit()
+		    .putString(DISPLAY_PROFILE_KEY, profile)
+		    .putString(DISPLAY_WIDTH_KEY, displayWidthInput.getText().toString().trim())
+		    .putString(DISPLAY_HEIGHT_KEY, displayHeightInput.getText().toString().trim())
+		    .apply();
+
+		Uri.Builder sessionUri = new Uri.Builder()
+		                             .scheme("freerdp")
+		                             .encodedAuthority(endpoint.getHost() + ":" + endpoint.getPort())
+		                             .appendPath("connect")
+		                             .appendQueryParameter("sec", "nla");
+		if (displaySize != null)
+			sessionUri.appendQueryParameter("size", displaySize);
 		Intent intent = new Intent(this, SessionActivity.class);
 		intent.setAction(Intent.ACTION_VIEW);
-		intent.setData(sessionUri);
+		intent.setData(sessionUri.build());
 
 		statusView.setText(R.string.connecting);
 		startActivity(intent);

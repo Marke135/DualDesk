@@ -10,11 +10,13 @@ one-time code, pin the server's HTTPS certificate, and store the returned
 device token encrypted with an Android Keystore AES key. It can check, start,
 stop, and revoke its paired workspace through the JSON control protocol.
 RDP addresses can be saved locally; only the host and port are stored, never
-credentials. The session view and its
-touch-to-mouse gestures come from upstream FreeRDP. There is no separate
-DualDesk Mouse Mode, RDPEI multi-touch implementation, or Windows Touch
-Keyboard validation; do not describe the existing gestures as true Windows
-touch input.
+credentials. Before connecting, the client can request automatic, 1280×720,
+1600×900, 1920×1080, 2560×1440, 3120×1440, or a validated custom desktop size
+through FreeRDP's `/size` setting. This is an RDP client request, not proof that
+the guest accepted the size; automatic remains the default. The session view
+and its touch-to-mouse gestures come from upstream FreeRDP. There is no separate
+DualDesk Mouse Mode, RDPEI multi-touch implementation, or Windows Touch Keyboard
+validation; do not describe the existing gestures as true Windows touch input.
 
 The server stores its TLS private key and paired tokens in a DPAPI-protected
 file for the current Windows user, so restarting the app does not require
@@ -30,7 +32,7 @@ reachable from the phone; use an external switch for direct LAN connectivity.
 
 Android SDK 36, build-tools 36.0.0, NDK, and CMake versions are pinned in
 `build.gradle` and `.github/workflows/android-client.yml`. Build and run the
-focused endpoint tests from the repository root:
+focused client unit tests from the repository root:
 
 ```sh
 android-client/third_party/FreeRDP/client/Android/Studio/gradlew \
@@ -42,7 +44,8 @@ This produces `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions
 uploads it as a debug artifact; it is not a signed release APK. The application
 has not been validated on an emulator or a physical Galaxy S24 Ultra. Hardware
 decoding, codec negotiation, RDP latency, audio, thermal behavior, peripherals,
-and 120 FPS remain unverified.
+and 120 FPS remain unverified. Resolution selection does not configure a target
+frame rate, bitrate, or host-side virtual monitor.
 
 Download the installable debug APK from the `DualDesk-Android-debug` artifact
 attached to a successful `Android client` workflow run. It is signed with the

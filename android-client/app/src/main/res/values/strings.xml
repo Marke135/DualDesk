@@ -33,10 +33,31 @@
     <string name="connect">Connect</string>
     <string name="save_computer">Save computer</string>
     <string name="forget_computer">Forget selected</string>
+    <string name="display_resolution_label">Guest display resolution (requested)</string>
+    <string name="display_width_hint">Width</string>
+    <string name="display_height_hint">Height</string>
     <string name="credentials_note">Windows sign-in is requested by the RDP session and is not included in the connection address.</string>
     <string name="connecting">Opening a secure RDP session…</string>
     <string name="computer_saved">Computer saved on this device.</string>
     <string name="computer_forgotten">Saved computer removed.</string>
     <string name="no_saved_computer_selected">Select a saved computer to remove.</string>
     <string name="invalid_saved_computer">An invalid saved computer entry was skipped.</string>
+    <string-array name="display_profiles">
+        <item>Automatic (device display)</item>
+        <item>1280×720</item>
+        <item>1600×900</item>
+        <item>1920×1080</item>
+        <item>2560×1440</item>
+        <item>3120×1440</item>
+        <item>Custom</item>
+    </string-array>
+    <string-array name="display_profile_values" translatable="false">
+        <item>automatic</item>
+        <item>1280x720</item>
+        <item>1600x900</item>
+        <item>1920x1080</item>
+        <item>2560x1440</item>
+        <item>3120x1440</item>
+        <item>custom</item>
+    </string-array>
 </resources>
