@@ -39,6 +39,7 @@ public final class MainActivity extends AppCompatActivity
 	private static final String DISPLAY_PROFILE_KEY = "rdp_display_profile";
 	private static final String DISPLAY_WIDTH_KEY = "rdp_display_width";
 	private static final String DISPLAY_HEIGHT_KEY = "rdp_display_height";
+	private static final String STREAM_PROFILE_KEY = "rdp_stream_profile";
 
 	private EditText hostInput;
 	private EditText portInput;
@@ -47,6 +48,7 @@ public final class MainActivity extends AppCompatActivity
 	private TextView statusView;
 	private Spinner savedEndpointsSpinner;
 	private Spinner displayProfileSpinner;
+	private Spinner streamProfileSpinner;
 	private ArrayAdapter<RdpEndpoint> savedEndpointsAdapter;
 	private TextView pairedServerView;
 	private PairingStore pairingStore;
@@ -135,6 +137,24 @@ public final class MainActivity extends AppCompatActivity
 		    RdpDisplayProfile.CUSTOM.equals(displayProfileValues[displayProfileIndex])
 		        ? View.VISIBLE
 		        : View.GONE);
+		streamProfileSpinner = findViewById(R.id.stream_profile_spinner);
+		ArrayAdapter<CharSequence> streamProfileAdapter = ArrayAdapter.createFromResource(
+		    this, R.array.stream_profiles, R.layout.saved_endpoint_spinner_item);
+		streamProfileAdapter.setDropDownViewResource(R.layout.saved_endpoint_dropdown_item);
+		streamProfileSpinner.setAdapter(streamProfileAdapter);
+		String[] streamProfileValues = getResources().getStringArray(R.array.stream_profile_values);
+		String streamProfile = preferences.getString(
+		    STREAM_PROFILE_KEY, RdpStreamProfile.STANDARD);
+		int streamProfileIndex = 0;
+		for (int i = 0; i < streamProfileValues.length; i++)
+		{
+			if (streamProfile.equals(streamProfileValues[i]))
+			{
+				streamProfileIndex = i;
+				break;
+			}
+		}
+		streamProfileSpinner.setSelection(streamProfileIndex);
 		savedEndpointsSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener()
 		{
 			@Override
@@ -302,11 +322,27 @@ public final class MainActivity extends AppCompatActivity
 			return;
 		}
 
+		String streamProfile = streamProfileSpinner.getSelectedItemPosition() >= 0
+		                           ? getResources().getStringArray(R.array.stream_profile_values)
+		                                 [streamProfileSpinner.getSelectedItemPosition()]
+		                           : RdpStreamProfile.STANDARD;
+		final List<String> streamOptions;
+		try
+		{
+			streamOptions = RdpStreamProfile.getOptions(streamProfile);
+		}
+		catch (IllegalArgumentException exception)
+		{
+			statusView.setText(exception.getMessage());
+			return;
+		}
+
 		getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
 		    .edit()
 		    .putString(DISPLAY_PROFILE_KEY, profile)
 		    .putString(DISPLAY_WIDTH_KEY, displayWidthInput.getText().toString().trim())
 		    .putString(DISPLAY_HEIGHT_KEY, displayHeightInput.getText().toString().trim())
+		    .putString(STREAM_PROFILE_KEY, streamProfile)
 		    .apply();
 
 		Uri.Builder sessionUri = new Uri.Builder()
@@ -316,6 +352,12 @@ public final class MainActivity extends AppCompatActivity
 		                             .appendQueryParameter("sec", "nla");
 		if (displaySize != null)
 			sessionUri.appendQueryParameter("size", displaySize);
+		for (String option : streamOptions)
+		{
+			int separator = option.indexOf('=');
+			sessionUri.appendQueryParameter(option.substring(0, separator),
+			                                option.substring(separator + 1));
+		}
 		Intent intent = new Intent(this, SessionActivity.class);
 		intent.setAction(Intent.ACTION_VIEW);
 		intent.setData(sessionUri.build());

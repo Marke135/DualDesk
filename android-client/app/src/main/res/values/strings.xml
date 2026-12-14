@@ -36,6 +36,8 @@
     <string name="display_resolution_label">Guest display resolution (requested)</string>
     <string name="display_width_hint">Width</string>
     <string name="display_height_hint">Height</string>
+    <string name="stream_profile_label">RDP connection profile</string>
+    <string name="stream_profile_note">Game requests LAN networking and the RDP graphics channel, and disables visual effects. Codec, hardware decoding, FPS, and latency are negotiated and not guaranteed.</string>
     <string name="credentials_note">Windows sign-in is requested by the RDP session and is not included in the connection address.</string>
     <string name="connecting">Opening a secure RDP session…</string>
     <string name="computer_saved">Computer saved on this device.</string>
@@ -59,5 +61,13 @@
         <item>2560x1440</item>
         <item>3120x1440</item>
         <item>custom</item>
+    </string-array>
+    <string-array name="stream_profiles">
+        <item>Standard</item>
+        <item>Game (best-effort LAN tuning)</item>
+    </string-array>
+    <string-array name="stream_profile_values" translatable="false">
+        <item>standard</item>
+        <item>gaming</item>
     </string-array>
 </resources>

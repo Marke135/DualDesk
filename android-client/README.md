@@ -17,6 +17,10 @@ the guest accepted the size; automatic remains the default. The session view
 and its touch-to-mouse gestures come from upstream FreeRDP. There is no separate
 DualDesk Mouse Mode, RDPEI multi-touch implementation, or Windows Touch Keyboard
 validation; do not describe the existing gestures as true Windows touch input.
+An optional Game connection profile requests the `lan` network preset and RDP
+graphics channel while disabling wallpaper, themes, font smoothing, window
+dragging, and menu animations. These are best-effort client requests, not a
+hardware-decoding, codec, frame-rate, or latency guarantee.
 
 The server stores its TLS private key and paired tokens in a DPAPI-protected
 file for the current Windows user, so restarting the app does not require

@@ -240,6 +240,31 @@
                 android:textColor="@color/foreground" />
         </LinearLayout>
 
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/stream_profile_label"
+            android:textColor="@color/foreground"
+            android:textStyle="bold" />
+
+        <Spinner
+            android:id="@+id/stream_profile_spinner"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/input_background"
+            android:popupBackground="@color/surface"
+            android:spinnerMode="dropdown" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/stream_profile_note"
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
+
         <Button
             android:id="@+id/connect_button"
             android:layout_width="match_parent"
